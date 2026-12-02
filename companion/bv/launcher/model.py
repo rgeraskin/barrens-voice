@@ -490,6 +490,9 @@ def set_autostart(on: bool) -> None:
 PATH_KEYS = ("wow_dir", "hf_home", "battlenet_exe", "f5_onnx_dir")   # a folder of the player's own
 NAME_KEYS = ("exclude", "gender_overrides", "players")                # people's names
 HIDDEN_KEYS = ("launcher_dismissed", "launcher_tray_told")            # the launcher's own notes
+# settings of older versions that do nothing now: config.json keeps them (every 0.6.0 install has f5_first_sentence
+# written in), a bug report need not list them
+RETIRED_KEYS = ("audio_wasapi", "f5_first_sentence")
 DRIVE_PATH = re.compile(r"^(?:[A-Za-z]:[\\/]|\\\\)")
 ACCOUNT = re.compile(r"(?i)(\\WTF\\Account\\)[^\\\s\"']+")
 
@@ -508,7 +511,8 @@ def shown_setting(key: str, value) -> str:
 def changed_settings(config: dict, defaults: dict) -> list[str]:
     """`key = value` for every setting that differs from the companion's defaults, without personal data."""
     return [f"{key} = {shown_setting(key, value)}" for key, value in sorted(config.items())
-            if key not in HIDDEN_KEYS and not key.startswith("_") and (key not in defaults or value != defaults[key])]
+            if key not in HIDDEN_KEYS + RETIRED_KEYS and not key.startswith("_")
+            and (key not in defaults or value != defaults[key])]
 
 
 def hide_private(text: str, home: str | None = None) -> str:

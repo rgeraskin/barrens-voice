@@ -811,7 +811,8 @@ class Report(unittest.TestCase):
         defaults = {"volume": 100, "wow_dir": "", "exclude": [], "players": {}, "game_dirs": {}}
         config = dict(defaults, volume=80, wow_dir=r"D:\Games\World of Warcraft", exclude=["Вася", "Петя"],
                       players={"Ивар": "orc-1"}, game_dirs={"forever": r"E:\WoW\_forever_"},
-                      launcher_dismissed="v0.4.1", f5_onnx_dir=r"C:\Users\someone\models")
+                      launcher_dismissed="v0.4.1", f5_onnx_dir=r"C:\Users\someone\models",
+                      f5_first_sentence=True, audio_wasapi=False)           # older versions' settings: do nothing now
         shown = model.changed_settings(config, defaults)
         text = "\n".join(shown)
         self.assertIn("volume = 80", shown)
@@ -820,7 +821,7 @@ class Report(unittest.TestCase):
         self.assertIn("game_dirs = forever", shown)
         self.assertIn("wow_dir = свой путь", shown)
         self.assertIn("f5_onnx_dir = свой путь", shown)
-        for private in ("Вася", "Ивар", "Games", "someone", "launcher_dismissed"):
+        for private in ("Вася", "Ивар", "Games", "someone", "launcher_dismissed", "f5_first_sentence", "audio_wasapi"):
             self.assertNotIn(private, text)
 
     def test_hide_private(self):
