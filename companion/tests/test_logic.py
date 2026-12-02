@@ -1673,6 +1673,15 @@ class Unmasking(unittest.TestCase):
         self.assertEqual(plain("в ГИБДД"), "в ги-бэ-дэ-д+э")                 # a syllable, then letters
         self.assertEqual(plain("ОМОН и ВУЗ"), "омон и ВУЗ")                  # said as words
         self.assertEqual(plain("ВСЁ, СТОЙ!"), "всё, стой!")                   # shouted words, not abbreviations
+        # slang shouted: two consonants a word starts with, then a vowel - a word, not letters (13 of 71 were spelt)
+        self.assertEqual(plain("ПРОДАМ СТАК РУДЫ"), "продам стак руды")
+        for word in ("ДРОП", "ТРЕЙД", "ФРОСТ", "СКИЛЛ", "СТАТЫ", "ПРОТ", "ШМОТ", "ТРИНЬ", "ПЛЕЙТ", "КЛОЗ", "ПРОФА", "ФЛАСК"):
+            self.assertEqual(plain(f"есть {word}?"), f"есть {word.lower()}?")
+        self.assertEqual(plain("ПТУ и СМИ"), "пэ-тэ-+у и эс-эм-+и")             # three letters: still letters
+        for word in ("СКРИН", "СПЛЕШ", "СПРЕЙ", "СКВАД"):                         # three consonants a word starts with
+            self.assertEqual(plain(f"кинь {word}"), f"кинь {word.lower()}")
+        self.assertEqual(plain("ПТУР"), "пэ-тэ-у-+эр")                           # «пт» starts no word: letters
+        self.assertEqual(plain("МГТУ"), "эм-гэ-тэ-+у")                           # «мгт» starts no word either
 
     def test_the_default_s_stress_is_before_a_vowel(self):
         # a «+» before a consonant reaches the Windows voices as a plain «+» (apply_stress takes it before a vowel)

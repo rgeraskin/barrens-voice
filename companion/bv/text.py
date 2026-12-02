@@ -99,12 +99,29 @@ def spell(abbreviation: str) -> str:
     return "-".join(names)
 
 
+# two consonants a Russian word starts with ("СТАК", "ДРОП", "ТРЕЙД", "ПЛЕЙТ", "ШМОТ", "ФЛАСК")
+ONSETS = {"БЛ", "БР", "ВЛ", "ВР", "ГЛ", "ГН", "ГР", "ДВ", "ДР", "ЗВ", "ЗД", "ЗЛ", "ЗН", "КВ", "КЛ", "КН", "КР", "МН",
+          "ПЛ", "ПР", "СВ", "СК", "СЛ", "СМ", "СН", "СП", "СТ", "ТВ", "ТР", "ФЛ", "ФР", "ХЛ", "ХР", "ЧТ", "ШК", "ШЛ",
+          "ШМ", "ШН", "ШП", "ШТ"}
+
+
+# and three ("СКРИН", "СПЛЕШ", "СПРЕЙ", "СКВАД", "СТРАТ")
+ONSETS3 = {"СКР", "СКВ", "СПЛ", "СПР", "СТР", "ВСТ", "ВСП", "ЗДР", "ВЗГ", "ВЗД"}
+
+
 def unpronounceable(word: str) -> bool:
     """Capitals that cannot be said as syllables: no vowel, two consonants to begin with, three in a
-    row anywhere, or two at the end of a short one ("АХК") - read letter by letter in Russian."""
+    row anywhere, or two at the end of a short one ("АХК") - read letter by letter in Russian. Two or three to
+    begin with that a Russian word starts with, then a vowel, in a word of four letters or more are a syllable:
+    slang shouted ("СТАК", "ДРОП", "ТРЕЙД", "СКРИН"); "ПТУ", "СМИ", "ПТУР" are still letters."""
     consonant = [ch not in VOWELS for ch in word]
     runs = "".join("c" if c else "v" for c in consonant)
-    return ("v" not in runs or runs.startswith("cc") or "ccc" in runs
+    onset = 0
+    if len(word) >= 4 and runs.startswith("ccv") and word[:2] in ONSETS:
+        onset = 2
+    elif len(word) >= 4 and runs.startswith("cccv") and word[:3] in ONSETS3:
+        onset = 3
+    return ("v" not in runs or (runs.startswith("cc") and not onset) or "ccc" in runs[onset:]
             or (len(word) <= 3 and runs.endswith("cc")))
 
 
