@@ -222,8 +222,70 @@ eq(F(":/"), "в недоумении alone", ":/")
 eq(F("оч сложно качаться =\\"), "в недоумении", "puzzled at the end")
 eq(F("8)"), "улыбается alone", "8)")
 eq(F(":3"), "улыбается alone", ":3")
-eq(F("перерос кмк 8)"), "nil", "8) at the end: a smile, not said")
-eq(select(3, ns.Feeling("перерос кмк 8)")), nil, "... and kept: after a word «8)» may be a number")
+-- «8)» after a word: a smile, as «8-)», unless a number is said after that word (NUMBER_WORDS) - then as typed
+eq(F("перерос 8)"), "улыбается", "8) after a word: the smile said")
+eq(select(3, ns.Feeling("перерос 8)")), "перерос", "... and cut: no «восемь»")
+eq(F("ура 8)"), "улыбается", "after an interjection")
+eq(select(3, ns.Feeling("эт ты теперь скрафтить можешь такое? 8)")), "эт ты теперь скрафтить можешь такое?",
+    "after a phrase's end: a smile, the question kept")
+eq(F("перерос кмк 8)"), "улыбается", "after a word that is no counter")
+for _, line in ipairs({ "нас 8)", "Нас 8)", "сбор в 8)", "лвл 8)", "ЛВЛ 8)", "до 8)", "5 из 8)", "в 8)", "дд 2 8)",
+    "сбор 8)", "lvl 8)" }) do
+    eq(F(line), "nil", line .. ": a number")
+    eq(select(3, ns.Feeling(line)), nil, line .. ": as typed")
+end
+-- every word of the list, small and in capitals (Russian А-П and Р-Я, Latin)
+for _, w in ipairs({ "в", "во", "на", "до", "к", "ко", "с", "со", "по", "за", "от", "из", "без", "около", "через",
+    "после", "нас", "вас", "их", "лвл", "lvl", "ур", "уровень", "уровня", "уровне", "пати", "сбор", "чел", "человек",
+    "х", "x", "осталось", "всего", "мест", "мин", "минут", "час", "часа", "часов", "штук", "шт", "уровню", "ровно", "-",
+    "—", "–", "+", "=", "~" }) do
+    eq(F("ну " .. w .. " 8)"), "nil", w .. " 8): a number")
+end
+for _, line in ipairs({ "СБОР 8)", "ПАТИ 8)", "ВАС 8)", "LVL 8)", "ур. 8)", "лвл: 8)", "нас - 8)", "до уровня 8)",
+    "нас, 8)", "нас- 8)", "нас— 8)", "нас– 8)", "нас — 8)", "нас-. 8)", "нас.— 8)", "5, 8)", "в 7. 8)" }) do
+    eq(F(line), "nil", line .. ": a number")
+end
+eq(F("сколько нас? 8)"), "улыбается", "after a question: a smile, «нас» or not")
+-- words that often end a phrase before a smile: the smile (the player's pick, 02.12)
+for _, w in ipairs({ "надо", "было", "нужно", "для", "только", "уже", "ещё", "раз" }) do
+    eq(F("так " .. w .. " 8)"), "улыбается", w .. " 8): a smile")
+end
+eq(F("ну нас! 8)"), "улыбается", "after an exclamation too")
+eq(F("нас... 8)"), "улыбается", "after three dots: a phrase's end, as «…»")
+eq(F("нас\226\128\166 8)"), "улыбается", "after «…»")
+-- «8)» closing a bracket: a number, as before («сбор сегодня (в 8)» was «сбор сегодня. в. И улыбается.»)
+for _, line in ipairs({ "сбор сегодня (в 8)", "нужен хил (лвл 8)", "мест мало (всего 8)", "(осталось 8)",
+    "(ну ещё8)", "жду до вечера (до 8)" }) do
+    eq(F(line), "nil", line .. ": closes the bracket")
+    eq(select(3, ns.Feeling(line)), nil, line .. ": as typed")
+end
+eq(F("сбор сегодня (примерно 8)"), "nil", "closing a bracket after any word: a number")
+eq(F("го (в 8) )"), "nil", "«(в»: the bracket before the word not counted")
+-- more brackets: a smile, a laugh (smileyBrackets)
+eq(F("перерос 8))"), "улыбается", "8)) after a word: a smile")
+eq(select(3, ns.Feeling("перерос 8))")), "перерос", "... cut")
+eq(F("перерос 8)))"), "смеётся", "8))) a laugh")
+eq(F("8)))"), "смеётся alone", "8))) alone: a laugh")
+eq(F("нас 8))"), "улыбается", "8)) after «нас»: the number, then the brackets' smile")
+eq(select(3, ns.Feeling("нас 8))")), nil, "... the number kept")
+eq(F("ещё8))"), "улыбается", "glued 8)): a smile")
+eq(select(3, ns.Feeling("ещё8))")), "ещё", "... cut, the word kept")
+eq(F("ещё8)))"), "смеётся", "glued 8))): a laugh")
+eq(select(3, ns.Feeling("ещё8)))")), "ещё", "... cut")
+eq(F("ещё8))) ))"), "смеётся", "a glued laugh wins over a smile after it")
+eq(F("еще8) )))"), "смеётся", "a laugh after the glued smile wins")
+eq(select(3, ns.Feeling("еще8) )))")), "еще", "... both cut")
+eq(F("пати 5/8)"), "nil", "«5/8)»: a count, not «8)»")
+eq(select(3, ns.Feeling("пати 5/8)")), nil, "«5/8)» as typed")
+-- glued to a Russian word: «ещё8)» was read «ещёвосемь»
+eq(F("хз кто тут с области еще8)"), "улыбается", "8) glued: a smile")
+eq(select(3, ns.Feeling("хз кто тут с области еще8)")), "хз кто тут с области еще", "... cut, the word kept")
+eq(select(3, ns.Feeling("ну еще8)!")), "ну еще!", "... the mark after it kept")
+eq(select(3, ns.Feeling("еще8)")), "еще", "... a line of that word alone")
+eq(F("лвл8)"), "nil", "«лвл8)»: a level")
+eq(F("до8)"), "nil", "«до8)»: a number")
+eq(F("ник8)"), "улыбается", "any other word")
+eq(F("abc8)"), "nil", "a Latin word: as before (a name, a code)")
 eq(F("8-)"), "улыбается alone", "8-)")
 eq(select(3, ns.Feeling("ну ладно :3")), "ну ладно", ":3 cut, so no «три»")
 -- a smile someone took the trouble to type is said at the end; a bracket or «:)» typed in passing is the pause
@@ -372,7 +434,8 @@ eq(ns.Clean("ну -_-\226\128\166 ладно"), "ну. ладно", "a face with
 eq(F("-_-\226\128\166"), "хмурится alone", "«-_-…»")
 eq(F("(T_T)"), "плачет alone", "a face in brackets")
 eq(F("(T_T"), "плачет", "a face with a lone bracket before it: its feeling")
-eq(select(3, ns.Feeling("нас 8).")), nil, "«8).» after a word: as typed, not cut")
+eq(select(3, ns.Feeling("нас 8).")), nil, "«8).» after «нас»: as typed, not cut")
+eq(select(3, ns.Feeling("перерос 8).")), "перерос.", "«8).» after another word: cut, the full stop kept")
 eq(select(3, ns.Feeling("ну ))!")), "ну!", "the mark after the smiley stays")
 eq(tostring(ns.Feeling("ну ))!", 3)), "nil", "spaced brackets with a mark: counted as brackets (smileyBrackets)")
 eq(select(3, ns.Feeling("ты тут )?")), "ты тут?", "... a question")

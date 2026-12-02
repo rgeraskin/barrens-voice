@@ -177,13 +177,15 @@ local function QuickSmile(word)
 end
 
 --- What one word of a line feels, if it is a smiley: LAUGH (")))", ":D", "xD", "хД", ":)))"; brackets by Smiles), SMILE (")",
---- "))", ":)", "=)", "8)", ":3"), SAD ("(((", "(", ":(", "=(", "</3"), HEART ("<3", "<333"), PUZZLED ("=\\", ":/"), the faces (FaceFeeling);
+--- "))", ":)", "=)", "8)", "8))", ":3"; «8)))» a laugh), SAD ("(((", "(", ":(", "=(", "</3"), HEART ("<3", "<333"), PUZZLED ("=\\", ":/"), the faces (FaceFeeling);
 --- nil for anything else.
 local function TokenFeeling(token, n)
     local face, head, tail = GluedFace(token)                -- «O_o!», «T_T.», «(^_^)»: the face
     if face and #head == #(tail:match("^%)*")) and not tail:find("%(") then return face end
     token = Core(token)
-    if token:match("^8%-?%)$") or token:match("^:3+$") then return SMILE end
+    local eyes = token:match("^8%-?(%)+)$")                  -- a smile in glasses: «8)», «8-))»; «8)))» laughs
+    if eyes then return Smiles(#eyes, n or 2) or SMILE end
+    if token:match("^:3+$") then return SMILE end
     if token == "</3" then return SAD end
     if token:find("^<3") and token:gsub("<3+", "") == "" then return HEART end
     if token:match("^[:;=]%-?[\\/]+$") then return PUZZLED end
@@ -197,6 +199,50 @@ local function TokenFeeling(token, n)
         if d > 0 and tail == "" then return LAUGH end
     end
     return nil
+end
+
+-- «8)» after one of these words is a number: «нас 8)», «сбор в 8)», «лвл 8)», «осталось 8)»; after any other a smile
+-- («перерос 8)», «ура 8)»). A wrong «восемь» is noise, a lost number is a lost meaning: a word that counts goes
+-- here - not one that often ends a phrase before a smile («так надо 8)», «так и было 8)»: «надо», «было», «нужно»,
+-- «для», «только»).
+local NUMBER_WORDS = {}
+for _, w in ipairs({ "в", "во", "на", "до", "к", "ко", "с", "со", "по", "за", "от", "из", "без", "около", "через",
+    "после", "нас", "вас", "их", "лвл", "lvl", "ур", "уровень", "уровня", "уровне", "пати", "сбор", "чел", "человек",
+    "х", "x", "осталось", "всего", "мест", "мин", "минут", "час", "часа", "часов", "штук", "шт", "уровню", "ровно",
+    "-", "\226\128\147", "\226\128\148", "+", "=", "~" }) do                 -- dashes: «-», «–», «—»
+    NUMBER_WORDS[w] = true
+end
+
+-- capitals and small letters, Russian and Latin, for Lower (by table: Lua's lower() knows ASCII only)
+local SMALL = {}
+do
+    local big, small = "АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ", "абвгдежзийклмнопрстуфхцчшщъыьэюя"
+    local smalls = {}
+    for c in small:gmatch("[\208\209][\128-\191]") do smalls[#smalls + 1] = c end
+    local i = 0
+    for c in big:gmatch("[\208\209][\128-\191]") do i = i + 1; SMALL[c] = smalls[i] end
+    for b = 65, 90 do SMALL[string.char(b)] = string.char(b + 32) end
+end
+
+--- `s` in small letters, Russian and Latin (NUMBER_WORDS has no «ё»: an «Ё» stays).
+local function Lower(s)
+    return (s:gsub("[\208\209][\128-\191]", SMALL):gsub("[A-Z]", SMALL))
+end
+
+--- Whether «8)» after `word` (the one before it, or the letters it is glued to) is a number: a number before it, or a
+--- word after which one is said - an opening bracket before it, a full stop, a comma, a colon or a dash after it not
+--- counted («(в 8)», «ур. 8)», «5, 8)», «лвл: 8)», «нас- 8)»). A question, an exclamation or an ellipsis ends a phrase
+--- («такое? 8)», «сколько нас? 8)», «нас... 8)»): the smile.
+local function NumberAfter(word)
+    if not word or word:find("[!%?]$") or word:find("%.%.$") or word:sub(-3) == "\226\128\166" then return false end
+    word = word:gsub("^%(+", "")
+    local bare, before = word, nil
+    repeat                                                  -- the marks after it, dashes («—», «–») too
+        before = bare
+        bare = bare:gsub("[%.,:%-]+$", ""):gsub("\226\128[\147\148]$", "")
+    until bare == before
+    if bare == "" then bare = word end                      -- a dash alone: in the list
+    return bare:find("%d$") ~= nil or NUMBER_WORDS[Lower(bare)] == true
 end
 
 --- A line's smiley read as a feeling («смеётся», «улыбается», «грустит»…) with `alone` true for a line that is nothing
@@ -229,8 +275,21 @@ function ns.Feeling(text, brackets)
     local paired = opens > 0 and opens == closes
     while true do
         local last = rest:match("(%S+)$")
-        if not last or Core(last) == "8)" then break end      -- «нас 8)», «сбор в 8)»: maybe a number, left as typed
+        if not last then break end
         local core = Core(last)
+        local before = rest:sub(1, #rest - #last):match("(%S+)%s*$")
+        -- «нас 8)», «сбор в 8)»: a number, left as typed; so is one closing a bracket («сбор сегодня (в 8)»)
+        if core:match("^8%)+$") and (paired or NumberAfter(before)) then break end
+        -- «ещё8)»: a smile glued to a Russian word - the word stays, «8)» goes; «лвл8)» is a level
+        local glued, eyes = core:match("^(.*[\208\209][\128-\191])8(%)+)$")
+        if glued then
+            if paired or NumberAfter(glued) then break end
+            local f = Smiles(#eyes, n) or SMILE
+            if not feeling or feeling == SMILE then feeling = f end
+            marks = marks or (last:sub(#core + 1):gsub(",", ""))
+            rest, cut = rest:sub(1, #rest - #last) .. glued, true
+            break
+        end
         local sad, happy = core:match("^[%(]+$"), core:match("^[:;=]?%-?(%)+)$")
         if (sad or core:match("^[%)]+$")) and paired then break end
         local f
