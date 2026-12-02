@@ -66,6 +66,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A Latin name gets as much time as a Cyrillic one
+
+  A race voice's line is given F5 at a length counted from its text's UTF-8 bytes: a Latin letter is one byte, a Cyrillic one two, and F5 says either as long. A line with a Latin name («Dolan Stormfist пишет: …») ran to the very end of its take in 47 takes of 72 in the lab, a Cyrillic one in 28, and was made again. A Latin letter now counts as two (`f5engine.text_size`), in the length and in where a long line is cut.
+
 - A race voice's long line is made in pieces of up to 15 seconds
 
   F5 made a line's every part in one go, its reference voice included, and it was taught on clips of up to 30 seconds (upstream cuts at 22 with the reference): a long trade offer came out blurred at its end, at 6 and at 8 steps - its length the likely cause, not yet checked by ear. A part longer than `f5_part_seconds` (config.json, 15 seconds, at least 5) is now cut where a speaker pauses - at sentence ends, else at commas and dashes, between words into runs of about equal length only for a clause still too long, not after «и», «не», «в» -, each piece made on its own with a short pause between; a short sentence before a long one goes with its head; a dash ending a piece is read as a comma; the next piece is made while one plays.

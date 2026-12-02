@@ -274,6 +274,8 @@ class F5SpeakerLoad(unittest.TestCase):
                                                    {**config, "character_tempo": 0})
             config["character_tempo"] = 0
             self.assertAlmostEqual(speaker.duration(slot, text, 100), expected)   # its own pace: not drawn
+            # a Latin letter as long as a Cyrillic one (text_size): counted as bytes, Latin names ran to the take's end
+            self.assertAlmostEqual(speaker.duration(slot, "Dolan", 100), speaker.duration(slot, "Долан", 100))
 
     def test_a_take_to_its_very_end_is_made_again_and_the_log_says_so(self):
         # f5_end_check "silence" (the default, no Whisper): a take whose speech runs to its end is made once more,
@@ -564,9 +566,12 @@ class F5SpeakerLoad(unittest.TestCase):
         pieces = within("— — раз два три четыре пять", words, 3)            # a first piece without a letter too
         self.assertEqual(" ".join(pieces), "— — раз два три четыре пять")
         self.assertTrue(all(any(ch.isalnum() for ch in piece) for piece in pieces), pieces)
-        # even runs by bytes, as the estimate counts - not by letters or words
+        # even runs as the estimate counts (text_size: a digit one, a Cyrillic or Latin letter two) - not by letters
+        # or words
+        self.assertEqual(within("ааааа ббббб 111 222 333 444", lambda t: len(t.encode()), 30),
+                         ["ааааа ббббб", "111 222 333 444"])
         self.assertEqual(within("ааааа ббббб abc def ghi jkl", lambda t: len(t.encode()), 30),
-                         ["ааааа ббббб", "abc def ghi jkl"])
+                         ["ааааа ббббб abc", "def ghi jkl"])
         # a word alone over the limit: on its own, the words around it in runs that fit - not a call a word
         self.assertEqual(within("го в данж " + "ха" * 20 + " кто со мной", words_or_long, 4),
                          ["го в данж", "ха" * 20, "кто со мной"])

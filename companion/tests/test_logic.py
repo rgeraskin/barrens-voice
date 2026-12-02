@@ -1650,6 +1650,13 @@ class Tempo(unittest.TestCase):
         for name in ("Громмаш", "Тралл", "Джайна", "Брэнн", "Вол'джин"):
             self.assertLessEqual(abs(self.seconds(0.04, name) / 4.0 - 1), 0.08 + 1e-9)
 
+    def test_a_latin_letter_counts_as_a_cyrillic_one(self):
+        # one byte in UTF-8, but F5 says it as long: counted as one, Latin names got half the time and ran to the end
+        from bv.f5engine import text_size
+        self.assertEqual(text_size("Dolan"), text_size("Долан"))
+        self.assertEqual(text_size("ку, Dolan!"), len("ку, Долан!".encode("utf-8")))
+        self.assertEqual(text_size("п+ишет: 1."), len("п+ишет: 1.".encode("utf-8")))     # marks, digits, spaces: as bytes
+
     def test_rate_and_margin_on_top(self):
         from bv.f5engine import line_seconds
         self.assertAlmostEqual(line_seconds(0.04, 0.04, 100, 200, "", self.CONFIG), 2.0)   # 200 % speed

@@ -81,11 +81,11 @@ def _cut(text: str, seconds, limit: float, level: int) -> list[str]:
 
 
 def _even(words: list[str], seconds, limit: float) -> list[str]:
-    """`words` in the fewest runs of about equal length (by bytes, as the estimate counts) that each fit, a run that
+    """`words` in the fewest runs of about equal length (text_size, as the estimate counts) that each fit, a run that
     would end on a LEANING word («и», «не», «в», RUAccent's «чт+обы» too) ending a word or two sooner when both runs
     still fit; with a word alone over the limit (no count fits: «ахахаха…»), runs filled while they fit, that word on
     its own."""
-    sizes = [len(word.encode("utf-8")) + 1 for word in words]
+    sizes = [text_size(word) + 1 for word in words]
     total = sum(sizes)
     for runs in range(2, len(words) + 1):
         bounds, done = [0], 0
@@ -361,11 +361,19 @@ def ending_heard(expected: str, heard: str) -> bool:
     return len(said) >= len(expected) - 1 and SequenceMatcher(None, expected[-k:], said[-k:]).ratio() >= 0.6
 
 
-def line_seconds(pace: float, target_pace: float, text_bytes: int, rate: int, character: str,
-                 config: dict) -> float:
-    """Seconds of speech for a line (F5 takes its tempo from the length it is given).
+def text_size(text: str) -> int:
+    """A text's length as the estimate counts it: its UTF-8 bytes, a Latin letter two like a Cyrillic one - one byte in
+    UTF-8, it takes F5 as long to say. Counted as one, a line with a Latin name («Dolan Stormfist пишет: …») ran to the
+    take's very end in 47 takes of 72, a Cyrillic one in 28 (the lab at 10, 8 and 6 steps, docs/bugs.md). Spaces and
+    punctuation: one."""
+    return len(text.encode("utf-8")) + sum(1 for ch in text if ch.isascii() and ch.isalpha())
 
-    `pace` is the voice's own (its reference's seconds per byte of text). The game's recordings
+
+def line_seconds(pace: float, target_pace: float, size: int, rate: int, character: str,
+                 config: dict) -> float:
+    """Seconds of speech for a line of `size` (text_size) (F5 takes its tempo from the length it is given).
+
+    `pace` is the voice's own (its reference's seconds per unit of text). The game's recordings
     differ up to fourfold: a hurried error message of a character, a solemn NPC greeting. A voice
     slower than `target_pace` - the faster quarter of the bank (`voice_pace_quantile`), near the
     characters' own voices: the bank's median is a typical NPC, itself unhurried - is drawn toward
@@ -384,7 +392,7 @@ def line_seconds(pace: float, target_pace: float, text_bytes: int, rate: int, ch
     if character and spread:
         unit = (zlib.crc32(character.lower().encode("utf-8")) % 1001) / 1000      # 0..1, stable per name
         target *= 1 + spread * (2 * unit - 1)
-    line = target * text_bytes / (rate / 100)
+    line = target * size / (rate / 100)
     return line * config["f5_margin"] + config["f5_tail"]
 
 
@@ -501,15 +509,15 @@ class F5Speaker:
         return made, steps
 
     def pace(self, slot) -> float:
-        """The voice's seconds of speech per byte of its reference's text as F5 gets it - stressed, as
+        """The voice's seconds of speech per unit (text_size) of its reference's text as F5 gets it - stressed, as
         the lines are counted (`duration`): the bank's target pace and each voice's own in one unit."""
-        return (slot.speech or self.ref_seconds[slot.id]) / max(1, len(self.ref_text[slot.id].encode("utf-8")))
+        return (slot.speech or self.ref_seconds[slot.id]) / max(1, text_size(self.ref_text[slot.id]))
 
     def duration(self, slot, text: str, rate: int, character: str = "") -> float:
         """Total seconds (reference + line) to give F5 - which fits the speech into exactly that
         length, so this sets the voice's tempo: see `line_seconds`."""
         ref = self.ref_seconds[slot.id]
-        return ref + line_seconds(self.pace(slot), self.target_pace, len(text.encode("utf-8")), rate, character,
+        return ref + line_seconds(self.pace(slot), self.target_pace, text_size(text), rate, character,
                                   self.config)
 
     def _synth(self, slot, text: str, rate: int, character: str = "", say: bool = True):
