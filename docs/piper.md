@@ -19,7 +19,7 @@
 
 ## Как делать голоса рас
 
-- **Учитель — F5.** Для каждой расы и пола F5 озвучивает корпус текстов (открытый корпус русских предложений под CC0 плюс игровые слова) голосами из банка; записи с обрезанным концом отсеивает проверка концовок через Whisper (`bv/whisper_onnx.py`, `ending_heard`).
+- **Учитель — F5.** Для каждой расы и пола F5 озвучивает корпус текстов (открытый корпус русских предложений под CC0 плюс игровые слова) голосами из банка (так — только для проверки идеи: модель не раздаётся, см. «Права на голоса»); записи с обрезанным концом отсеивает проверка концовок через Whisper (`bv/whisper_onnx.py`, `ending_heard`).
 - **Несколько дикторов.** Голоса из банка (и их копии со сдвигом высоты) — отдельные дикторы одной модели (CSV `файл|диктор|текст`). Разнообразие внутри расы — настоящие разные тембры, а не один сдвинутый.
 - **Одна модель на все расы.** ~16 сочетаний «раса + пол» × ~4 голоса ≈ 64 диктора в одной модели (у готовой английской `libritts_r-medium` — 904 диктора). Один файл ~75 МБ вместо ~16 × 60 МБ, и обучение втрое дешевле (см. ниже). Риск — качество на диктора чуть ниже, чем у отдельной модели.
 - **Дообучение, не с нуля:** от точки `medium` из `rhasspy/piper-checkpoints` (по документации подходит даже точка другого языка). `--model.warmstart_ckpt` начинает счёт эпох и расписание заново, `--ckpt_path` продолжает чужое.
@@ -80,9 +80,29 @@
 
 - **У Piper:** процессор вместо видеокарты, нет рывков игры, нет обрезанных концовок и повторов, установка на гигабайты меньше (не нужны CUDA, F5, Whisper).
 - **У F5:** голос из записи в 5–10 с без обучения (новые расы, голоса — сразу); выше потолок качества и живее интонация — Piper, обученный на F5, лучше учителя не станет, интонация у маленькой модели ровнее.
-- **Распространение — главное отличие.** Сейчас голоса рас собираются у каждого игрока из его собственного клиента, а на Hugging Face лежит только `Misha24-10/F5-TTS_RUSSIAN` в ONNX — без данных Blizzard. Обученная модель Piper — производная озвучки игры, и её пришлось бы раздавать всем (обучать на машине каждого игрока нереально). Плюс выход F5 под CC BY-NC. Решить до публикации.
+- **Распространение — главное отличие.** Сейчас голоса рас собираются у каждого игрока из его собственного клиента, а на Hugging Face лежит только `Misha24-10/F5-TTS_RUSSIAN` в ONNX — без данных Blizzard. Обученная модель Piper — производная озвучки игры, и её пришлось бы раздавать всем (обучать на машине каждого игрока нереально). Плюс выход F5 под CC BY-NC. Решено: такую модель не раздаём (см. «Права на голоса»).
 - **Лицензии.** piper1-gpl и espeak-ng — GPL-3.0; MIT нашего кода с ней совместим, но в установщике — указать и дать ссылку на исходники.
 - **Решение:** F5 для NVIDIA пока остаётся; после пробного голоса — сравнить на слух на тех же фразах.
+
+## Права на голоса (02.12.2026)
+
+**Решение.** Piper, обученный на F5 с голосами из банка (голоса актёров русского дубляжа из файлов игры), — только для проверки идеи. Модель, записи и точки обучения не публикуются и не раздаются: ни на Hugging Face, ни в установщике, ни в выпусках. Раздавать можно только модель, чей учитель не повторяет ничей голос и разрешает учиться на своих записях. Такого учителя пока нет; кандидат на далёкое будущее — Qwen3-TTS VoiceDesign (ниже).
+
+**Случай Spoken.**
+- Spoken — английская озвучка квестов WoW Forever, больше 6 млн загрузок: готовые записи в пакетах голосов на CurseForge.
+- Старые голоса — копии ElevenLabs по секундным приветствиям NPC из игры, склеенным вместе («the practical source is one-second greeting clips», `docs/quests/README.md` их репозитория). Подход унаследован от AI VoiceOver, чей README советовал брать образцы для копий с Wowhead.
+- 30.11.2026 вышли пакеты с новыми голосами: ElevenLabs Voice Design по текстовому описанию, записи игры — только для сравнения на слух («Never clone one, remix one, or upload one», `docs/platform/VOICE-DESIGN.md`, 26.11). Автор: замена «necessary to stop using voices based on in-game files», чтобы «avoid guessing and risking the project being taken down completely»; старых голосов не будет без согласия актёров. Игроки новыми голосами недовольны, старые пакеты по-прежнему можно скачать.
+- Было ли требование от Blizzard или от актёров — следов нет: ни в их репозитории (в issues по «takedown», «legal», «DMCA» — пусто), ни в новостях (везде «неясно»), ни в заявлениях Blizzard или актёров. Исходное объявление — в их Discord, его не читали. Слух на форуме Blizzard (10.11, игрок, проект не назван): «Blizzard told them they needed to stop» — без доказательств.
+- Piper на F5 с голосами игры поставил бы нас туда же, где был старый Spoken, и даже хуже: Spoken раздавал готовые фразы, а модель скажет любую.
+
+**Другие русские озвучки (их страницы на CurseForge и GitHub, 02.12.2026).**
+- **Wayfarer** — ElevenLabs v4, «Голоса синтезированы нейросетью (ElevenLabs) на основе оригинальных игровых реплик NPC» (README на GitHub); схема «раса-пол-характер» — из Spoken. Положение старого Spoken.
+- **CatQuest** — ElevenLabs v4; голоса «вдохновлены образами персонажей и не являются записями, голосами или исполнением каких-либо актёров». Как сделаны (по описанию, из библиотеки ElevenLabs или по записям) — не сказано. Пакеты голосов — CC BY-NC-SA 4.0, правообладателям предложен путь к удалению.
+- **Мы сейчас:** F5 повторяет голос по репликам из клиента игрока на его же компьютере, и ничего не раздаётся (README, «Лицензия»). Мы раздаём инструмент, а не голоса.
+
+**ElevenLabs учителем быть не может.** Его Prohibited Use Policy (09.10.2026) запрещает «Using our Services or Output to develop, train, fine-tune, or improve any AI model or service, or including Output in a dataset used for any of those purposes» (если отдельные условия прямо не разрешают) и «research or develop products or services that compete with ours». Обход — образцы голосов от ElevenLabs, а записи для обучения делает по ним F5 — нарушает то же по смыслу. Бесплатный тариф — только некоммерческое использование.
+
+**Альтернатива в далёком будущем — Qwen3-TTS VoiceDesign.** Открытая модель (Apache-2.0, январь 2026): голос по текстовому описанию, русский среди десяти языков. Учитель тогда — голоса рас по описаниям, записи для обучения делает Qwen3 (или F5 по его образцам). Минусы: подбор голоса по описанию — долгая ручная работа на каждый из ~64 голосов, и неизвестно, как модель держит русскую интонацию и ударения (слушается ли знаков ударения) — не проверено.
 
 ## Встраивание
 
@@ -107,7 +127,7 @@
 - Пробный голос: одна раса, 4 диктора — сначала 300 эпох (проба тембра), потом 2000.
 - Окружение для обучения на тестовой машине: torch с CUDA 12.8 (Blackwell, sm_120), ~5 ГБ; piper1-gpl требует `torch>=2,<3`, `lightning>=2,<3`.
 - Известная ошибка: после дообучения экспорт в ONNX может падать на assert в сплайн-преобразовании ([issue #140](https://github.com/OHF-Voice/piper1-gpl/issues/140)).
-- Решение о распространении модели (см. выше).
+- Учитель для модели, которую можно раздавать (см. «Права на голоса»): F5 с голосами игры — только для проверки идеи.
 
 ## Источники
 
@@ -117,4 +137,5 @@
 - [RunPod Pricing](https://www.runpod.io/pricing), [Vast.ai Pricing](https://vast.ai/pricing), [GPUPerHour](https://gpuperhour.com/), [GPU rental prices (Oct 2026)](https://dev.to/lanternworks/gpu-rental-prices-compared-h100-a100-rtx-4090-and-more-oct-2026-eha)
 - [SaladCloud Pricing](https://salad.com/pricing), [Salad — Long-Running Tasks](https://docs.salad.com/container-engine/explanation/job-processing/long-running-tasks.md), [Kelpie](https://docs.salad.com/container-engine/how-to-guides/job-processing/kelpie)
 - [Modal Pricing](https://modal.com/pricing), [Modal — Timeouts](https://modal.com/docs/guide/timeouts)
+- Права на голоса: [Spoken — репозиторий](https://github.com/rusty-key/spoken-wow), [пакет Spoken 3.0.0](https://www.curseforge.com/wow/addons/spoken-audio-quests-shared/files/9929789), [сводка их Discord](https://github.com/rusty-key/spoken-wow/issues/1491), [AI VoiceOver](https://github.com/mrthinger/wow-voiceover), [World Today News](https://www.world-today-news.com/spoken-creator-rusty-rebuilt-voice-roster-to-avoid-legal-risks/), [форум Blizzard](https://us.forums.blizzard.com/en/wow/t/so-what-is-the-consensus-on-the-voiceover-addons/2408189?page=4), [Wayfarer](https://github.com/AndrewichLV/wayfarer-wow-forever), [CatQuest](https://www.curseforge.com/wow/addons/catquest), [ElevenLabs Prohibited Use Policy](https://elevenlabs.io/use-policy), [ElevenLabs Terms](https://elevenlabs.io/terms-of-use), [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS)
 - [Yandex Cloud — GPU](https://yandex.cloud/ru/docs/compute/concepts/gpus), [Yandex Compute pricing](https://cloud.yandex.com/docs/compute/pricing)
