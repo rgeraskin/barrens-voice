@@ -88,7 +88,8 @@ dofile("../../companion/tests/toc.lua")(ns)   -- every file, in the .toc's order
 BarrensVoiceVoiceList = { { name = "Anna", label = "Anna (RHVoice)", gender = "Female", on = true },
                           { name = "Aidar (Russian)", label = "Aidar (Silero)", gender = "Male", on = true } }
 ns.db = setmetatable({ rate = 100, voices = "f5", enabled = true,
-                       sayNames = true, sayVerb = true, minimapIcon = true }, {})
+                       sayNames = true, sayVerb = true, minimapIcon = true,
+                       skipRepeats = false }, {})   -- the tests send a line again and again ("blacklist and repeats")
 ns.Dictionary.Migrate(ns.db)
 ns.Dictionary.Rebuild()
 local sent = {}
@@ -738,6 +739,72 @@ ns.db.onlyVisible = false
 assert(fire("CHAT_MSG_YELL", "кричу"), "everything when the option is off")
 ChatFrameUtil.RemoveMessageEventFilter("CHAT_MSG_SAY", spamFilter)
 print("visible ok")
+
+-- the blacklist and repeats: a numbered channel's and a yell's lines only, never the guild's (ideas.md, 01.12.2026:
+-- an advert for portals read 4 times in 8 s from 4 channels)
+ns.db.blacklist = "# реклама\nпортал\n  Open Portal  "
+assert(not fire("CHAT_MSG_CHANNEL", "Продам ПОРТАЛ в Даларан", 1, "Общий"), "a blacklisted word, any case")
+assert(not fire("CHAT_MSG_YELL", "open portal to SW"), "a phrase, its spaces trimmed")
+assert(fire("CHAT_MSG_GUILD", "го в портал"), "the guild is always read")
+assert(ns.Blocked("порталы") == "портал" and ns.Blocked("привет") == nil and ns.Blocked("# реклама") == nil,
+    "a part of a word too; a comment is no phrase")
+assert(not ns.Reads("CHAT_MSG_CHANNEL", "", "Продам портал", "Общий", "1. Общий"), "a blacklisted line is not heard: "
+    .. "a hidden chat shows it (the addon is no spam filter)")
+assert(not ns.Reads("CHAT_MSG_YELL", "", "open portal") and ns.Reads("CHAT_MSG_GUILD", "", "го в портал"),
+    "a yell too; the guild's line is read")
+-- one's own channel line (the GUID is the player's, "me" here) is read whatever the list, with «Свои сообщения» on
+ns.db.self = true
+sent = {}
+loader._scripts.OnEvent(loader, "CHAT_MSG_CHANNEL", "Продам портал", "Вася-Степи", "", "1. Общий", "", "", 1, 0,
+    "Общий", nil, 1, "me")
+assert(#sent == 1, "one's own blacklisted line is read")
+assert(ns.Reads("CHAT_MSG_CHANNEL", "me", "Продам портал", "Общий", "1. Общий"), "and counts as read for a hidden chat")
+ns.db.self, ns.db.ownSender = false, nil   -- the line taught the addon the player's sender: forgotten for the tests after
+ns.db.blacklist = "item"
+assert(ns.Blocked("Продам |cff1eff00|Hitem:2140::::::::60:::::|h[Нож]|h|r") == nil, "a link's markup is no text")
+assert(ns.Blocked("продам item") == "item", "the word typed is")
+-- the window: shown with the list escaped, typing saves it unescaped
+do
+    local before = #frames
+    ns.db.blacklist = "портал\nсумки||сундуки"
+    ns.BlacklistWindow.Toggle()
+    local edit, window
+    for i = before + 1, #frames do
+        if frames[i]._scripts.OnTextChanged then edit = frames[i] end
+        if frames[i]._scripts.OnShow and not window then window = frames[i] end
+    end
+    assert(edit and window, "the blacklist's window and its edit box")
+    window._scripts.OnShow(window)
+    assert(edit._text == "портал\nсумки||||сундуки", "shown with «|» as «||» " .. tostring(edit._text))
+    edit._text = "портал\nчары||сумки"
+    edit._scripts.OnTextChanged(edit, true)
+    assert(ns.db.blacklist == "портал\nчары|сумки", "saved as typed, «||» back to «|»")
+    ns.BlacklistWindow.Toggle()
+end
+ns.db.blacklist = nil
+ns.db.skipRepeats = true
+do
+    local clock = 5000
+    GetTime = function() return clock end
+    assert(fire("CHAT_MSG_CHANNEL", "Продаю сумки 20 слотов", 1, "Общий"), "read the first time")
+    assert(not fire("CHAT_MSG_CHANNEL", "продаю  сумки 20 слотов", 0, "Торговля"), "the same line in another channel: once")
+    assert(ns.Reads("CHAT_MSG_CHANNEL", "", "Продаю сумки 20 слотов", "Общий", "1. Общий"),
+        "a repeat counts as read for a hidden chat: it was heard")
+    clock = clock + 9 * 60
+    assert(not fire("CHAT_MSG_CHANNEL", "Продаю сумки 20 слотов", 1, "Общий"), "again within 10 minutes: not read")
+    clock = clock + 61
+    assert(fire("CHAT_MSG_CHANNEL", "Продаю сумки 20 слотов", 1, "Общий"), "10 minutes after it was read: read again")
+    assert(fire("CHAT_MSG_GUILD", "го") and fire("CHAT_MSG_GUILD", "го"), "the guild's repeats are read")
+    assert(fire("CHAT_MSG_CHANNEL", "да", 1, "Общий") and fire("CHAT_MSG_CHANNEL", "да", 1, "Общий"),
+        "a short line in «Общий» is talk, not an advert: read again")
+    ns.db.repeatMinutes = 1
+    clock = clock + 61
+    assert(fire("CHAT_MSG_CHANNEL", "Продаю сумки 20 слотов", 1, "Общий"), "the minutes are a setting")
+    ns.db.repeatMinutes = nil
+end
+ns.db.skipRepeats = false
+GetTime = function() return 0 end
+print("blacklist and repeats ok")
 
 -- the dictionary is the program's now: the addon sends the line as typed (cleaned) and the player's
 -- layer of the dictionary as "dict" frames

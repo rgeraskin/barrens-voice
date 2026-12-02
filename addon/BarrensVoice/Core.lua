@@ -27,6 +27,9 @@ ns.DEFAULTS = {
     fadeGuild = true,  --     and so does a guild (or officer) line
     fadeGroup = true,  --     and a party, raid, raid warning or instance chat line
     skipAddons = true, -- lines other players' addons write for them (Questie, DBM...) are not read
+    skipRepeats = true, -- a channel's or a yell's line of a player read already within repeatMinutes is not read again
+    repeatMinutes = 10, -- (no setting in the window: /run BarrensVoiceDB.repeatMinutes = 5)
+    -- blacklist: the player's words and phrases, one a line - a channel's or a yell's line with one is not read
     debug = false,     -- /bv debug: why a chat line was not sent, and CatQuest's speech, to the program's log
     self = true,       -- your own lines
     onlyVisible = true, -- only lines a chat window of yours shows (its message types and channels, chat filters)
@@ -174,6 +177,7 @@ function ns.Send(kind, sender, race, sex, class, channel, text, spoken)
     local payload = table.concat({ kind, sender or "", race or "", tostring(sex or ""), class or "",
         channel or "", options, text, raw }, SEP)
     ns.Deliver(payload)
+    return true
 end
 
 --- A note for the program's log (kind "diag": logged, never spoken) - what the addon dropped.
@@ -704,9 +708,16 @@ end
 
 ns.EVENTS = EVENTS   -- the chat events the addon reads (for the tests)
 
+--- A numbered channel's or a yell's line of another player's: the blacklist and the repeats look at these only.
+local function Public(event, guid)
+    return (event == "CHAT_MSG_CHANNEL" or event == "CHAT_MSG_YELL") and not (guid and guid ~= "" and guid == UnitGUID("player"))
+end
+
 --- Whether a chat event's line is one the addon hands to the program (the channel on, not an addon's
 --- line, one's own lines only when they are on, a Battle.net friend's only when the friend can be told by
---- `bnSenderID`) - for the chat windows' fading too (ChatFade.lua).
+--- `bnSenderID`, a channel's line not in the player's blacklist) - for the chat windows' fading too (ChatFade.lua):
+--- a blacklisted line is not heard, so it shows the window like any other (the addon is no spam filter). A repeat
+--- counts as read there: the player has heard it already.
 function ns.Reads(event, guid, text, baseName, channelString, bnSenderID)
     local db = ns.db
     local key = EVENTS[event]
@@ -714,6 +725,7 @@ function ns.Reads(event, guid, text, baseName, channelString, bnSenderID)
     if event == "CHAT_MSG_CHANNEL" and db[ns.ChannelSetting(baseName, channelString)] == false then return false end
     if db.skipAddons ~= false and ns.AddonLine(text) then return false end
     if OWN[event] then return db.self == true and ns.PlayerSender() ~= nil end   -- the GUID is the recipient's
+    if Public(event, guid) and ns.Blocked(text) then return false end
     if event == "CHAT_MSG_BN_WHISPER" and not ns.BNetFriend(bnSenderID) then return false end   -- OnChat drops it
     return db.self or not (guid and guid ~= "" and guid == UnitGUID("player"))
 end
@@ -819,6 +831,51 @@ function ns.BNetFriend(id)
     return ok and friend or nil
 end
 
+--- The phrase of the player's blacklist (`db.blacklist`: one a line, «#» a comment) that a line holds, as it is
+--- written there, or nil: a part of the line, the case and ё/е not counted (Dictionary.lua D.Norm).
+function ns.Blocked(text)
+    local list = ns.db and ns.db.blacklist
+    if type(list) ~= "string" or list == "" or type(text) ~= "string" then return nil end
+    local norm = ns.Dictionary.Norm
+    -- the text as the chat shows it: a link's name, not its «|Hitem:…» («item» in the list took every link)
+    local line = norm((text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1")))
+    for phrase in list:gmatch("[^\n]+") do
+        phrase = phrase:match("^%s*(.-)%s*$")
+        if phrase ~= "" and phrase:sub(1, 1) ~= "#" and line:find(norm(phrase), 1, true) then return phrase end
+    end
+    return nil
+end
+
+local said, saidCount = {}, 0   -- [sender and the line, normalised] = when it was read last (GetTime)
+local REPEAT_MIN = 20           -- signs: an advert is long; «да», «го», «+» said twice in «Общий» are talk
+
+local function SaidKey(sender, text)
+    return tostring(sender) .. "\0" .. ns.Dictionary.Norm(text):gsub("%s+", " "):match("^%s*(.-)%s*$")
+end
+
+--- Whether `sender` said this line and it was read within `db.repeatMinutes` (10): an advert sent at once to
+--- «Общий», «Торговля» and «Оборона», or again a few minutes later. Lines shorter than REPEAT_MIN signs never are.
+function ns.Repeated(sender, text)
+    if select(2, text:gsub("[^\128-\191]", "")) < REPEAT_MIN then return false end
+    local last = said[SaidKey(sender, text)]
+    return last ~= nil and (GetTime and GetTime() or 0) - last < (tonumber(ns.db.repeatMinutes) or 10) * 60
+end
+
+--- A channel's or a yell's line went to be read: remembered for ns.Repeated with its time. A line skipped (a repeat,
+--- empty after its markup) is not, so an advert is read once more when the time has passed.
+function ns.Said(sender, text)
+    if select(2, text:gsub("[^\128-\191]", "")) < REPEAT_MIN then return end   -- never asked about (ns.Repeated)
+    local now, window = GetTime and GetTime() or 0, (tonumber(ns.db.repeatMinutes) or 10) * 60
+    local key = SaidKey(sender, text)
+    if not said[key] then saidCount = saidCount + 1 end
+    said[key] = now
+    if saidCount > 500 then                          -- the old ones forgotten now and then
+        for k, t in pairs(said) do
+            if now - t >= window then said[k], saidCount = nil, saidCount - 1 end
+        end
+    end
+end
+
 local function OnChat(event, text, sender, _, channelString, _, _, _, _, baseName, _, _, guid, bnSenderID)
     local db = ns.db
     local key = EVENTS[event]
@@ -856,6 +913,16 @@ local function OnChat(event, text, sender, _, channelString, _, _, _, _, baseNam
         ns.Skip("сообщение аддона " .. addon, sender, text)
         return
     end
+    -- a numbered channel's or a yell's line, not one's own: the player's blacklist, then a line read already
+    local public = Public(event, guid)
+    if public then
+        local phrase = ns.Blocked(text)
+        if phrase then ns.Skip("чёрный список: «" .. phrase .. "»", sender, text) return end
+        if db.skipRepeats ~= false and ns.Repeated(sender, text) then
+            ns.Skip("повтор: эту строку этого игрока уже читали", sender, text)
+            return
+        end
+    end
     local race, sex, class
     if guid and guid ~= "" then
         local ok, _, englishClass, _, englishRace, gender = pcall(GetPlayerInfoByGUID, guid)
@@ -865,6 +932,10 @@ local function OnChat(event, text, sender, _, channelString, _, _, _, _, baseNam
     end
     local channel = event == "CHAT_MSG_CHANNEL" and channelString or ""
     Remember(key, sender, race, sex, class, channel, text, spoken)
+    if public and db.skipRepeats ~= false then
+        if ns.Send(key, sender, race, sex, class, channel, text, spoken) then ns.Said(sender, text) end
+        return
+    end
     ns.Send(key, sender, race, sex, class, channel, text, spoken)
 end
 

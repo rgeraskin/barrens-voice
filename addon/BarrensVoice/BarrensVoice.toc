@@ -24,6 +24,7 @@ NewsData.lua
 News.lua
 UI.lua
 DictionaryWindow.lua
+BlacklistWindow.lua
 StripWindow.lua
 NewsWindow.lua
 Options.lua

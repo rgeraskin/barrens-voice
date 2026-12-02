@@ -3,7 +3,8 @@
 -- the "im" chat style it stays up between messages, under the window) - stay transparent until
 -- the mouse is over them or the player types. A line the program does not read shows its window
 -- for REVEAL seconds: a system message, loot, a channel switched off, one's own line, an addon's
--- print - what is not heard must still be seen. Only while the companion was running at login (or
+-- print, a line of the player's blacklist - what is not heard must still be seen (but a repeat the addon drops: it
+-- was heard, Core.lua ns.Reads). Only while the companion was running at login (or
 -- the last /reload): hidden and not read aloud, a line would be lost - a companion started later
 -- makes the chat transparent at the next /reload.
 --
