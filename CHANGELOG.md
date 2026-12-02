@@ -64,6 +64,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
   A Latin «c» after a number reads as the Cyrillic «с» does: silver («50c», «50 c», «2g50c»), seconds after a cooldown or a cast, after «через» and before «кд» («кд 5c»), and copper after a silver amount, the Cyrillic «м» too («2g 50s 30c», «50с 30м» - «тридцать меди») - «50c» sounded «пятьдесят си». Rules of their own before the «с» ones, so those keep their keys.
 
+  «аук» (the auction house) as «аукци+он», as its other forms: it was «аукц+ион».
+
+  «ПВЕ», «PvE» not declined after a preposition: «для пве» was «для пэ-вэ-йи», «в пве» «в пэ-вэ-йю». The entries moved to the dictionary's second part, as every «=!» one.
+
+  «Огри», «Оргри» (Orgrimmar) as «+Огри», «+Оргри», «Андер» (the Undercity) as «+Андер» in its forms, not declined: RUAccent said «огр+и», «анд+ер».
+
+  Names stressed as the player says them, in every form: «Ар+ати», «Тан+арис», «Лордер+он», «Дрен+ор», «+Артас», «Сульф+урас», «Дарн+ас», «Терам+ор», «таур+ен», «м+урлок» (RUAccent: «+Арати», «Танар+иса», «Л+ордерон», «Др+еноре», «Арт+аса», «Сульфур+аса», «Д+арнас», «Тер+амора», the last two unstressed). Entries whose reading holds one get it too («АБ» «Низина Ар+ати», «goa» «дар +Артаса»): a replacement is not read by the dictionary again.
+
+  «Мулгор» as «М+улгор» in its forms, the stress the player says: RUAccent said «Мулг+ор», and nothing in its other forms.
+
+  «прокает», «прокнуло» (a proc) and their forms as «пр+окает», «пр+окнуло»: RUAccent said «прок+ает», «прокн+уло». Form by form, not a stem: «прокачка», «прокат» stay.
+
+  «по чем» typed apart as «почём» (a price): it was read «по чем». One word, «почем», had its «ё» already.
+
+  A Roman number II to IV or VI to VIII after a Russian word - a rank in an enchant's or an item's name («ловкость IV») - as a word («чет+ыре»): F5 read the Latin letters. In capitals only; «I» stays (it is the English «I» too), and «V» (a key: «жми V»).
+
 ### Fixed
 
 - A Latin name gets as much time as a Cyrillic one

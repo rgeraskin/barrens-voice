@@ -377,7 +377,7 @@ class DictionaryInCompanion(unittest.TestCase):
 
     def test_default_entries(self):
         d = self.book()
-        plain = lambda text: d.apply_words(text).replace("\x02", "").replace("\x03", "")
+        plain = lambda text: d.apply_words(text).replace("\x02", "").replace("\x03", "").replace("\x06", "")
         self.assertEqual(plain("общаемся через Discord и в дискорде"), "общаемся через диск+орд и в диск+орде")
         # a stem keeps the ending typed in chat and is not marked for declension; a whole word is
         self.assertEqual(d.apply_words("встречаемся на перекрестке"), "встречаемся на перекр+ёстке")
@@ -386,7 +386,7 @@ class DictionaryInCompanion(unittest.TestCase):
         self.assertEqual(d.apply_words("в Огненная Пропасть"), "в \x02Огненная пр+опасть\x03")
         self.assertEqual(d.apply_words("схожу в ПС"), "схожу в \x02Пещеры стенаний\x03")
         self.assertEqual(d.apply_words("продам поножи и поножей"), "продам п+оножи и п+оножей")
-        self.assertEqual(d.apply_words("че там, в пве или пвп?"), "\x02чё\x03 там, в \x02пэ-вэ-й+е\x03 или \x02пэвэп+э\x03?")
+        self.assertEqual(d.apply_words("че там, в пве или пвп?"), "\x02чё\x03 там, в \x02\x06пэ-вэ-й+е\x03 или \x02пэвэп+э\x03?")
         self.assertEqual(d.apply_words("серега, сереге"), "серёга, серёге")
         self.assertEqual(plain("на пикабу"), "на пикаб+у")
         self.assertEqual(plain("в 20 по мск"), "в 20 по эм-эс-к+а")
@@ -398,6 +398,9 @@ class DictionaryInCompanion(unittest.TestCase):
         self.assertEqual(plain("пиши в лс"), "пиш+и в личку")
         self.assertEqual(plain("губа не дура"), "губ+а не дура")
         self.assertEqual(plain("хелло всем"), "хелл+оу всем")
+        self.assertEqual(plain("есть аук?"), "есть аукци+он?")
+        self.assertEqual(plain("из огри в андер"), "из +Огри в +Андер")                # RUAccent: «огр+и», «анд+ер»
+        self.assertEqual(plain("из Андера в оргри"), "из +Андера в +Оргри")
         self.assertEqual(plain("с др тебя"), "с дэ-+эр тебя")
         self.assertEqual(plain("кто берет ружье"), "кто берёт ружьё")
         self.assertEqual(plain("нюдес, нюдесы и нюдсы"), "н+юдес, н+юдесы и н+юдсы")
@@ -534,6 +537,28 @@ class Pipeline(unittest.TestCase):
             "от 55 лвл": "от пятьдесят пятого уровня", "о 33 лвл": "о тридцать третьем уровне",
             "для 120 лвл": "для сто двадцатого уровня",
             "с БГ": "с полем боя",
+            # spelt letters are not declined: «для пэ-вэ-йи», «в пэ-вэ-йю» were said
+            "ищу гильдию для PVE": "ищу гильдию для пэ-вэ-й+е", "в пве": "в пэ-вэ-й+е", "для PvE": "для пэ-вэ-й+е",
+            # a rank in an enchant's or an item's name: F5 read the Latin letters
+            "Чары для обуви: ловкость IV": "Чары для обуви: ловкость чет+ыре", "Свиток силы III": "Свиток силы три",
+            "это I": "это I",
+            # Roman numbers: in capitals, after a Russian word, not «V» (a key)
+            "ловкость VI": "ловкость шесть", "ловкость VII": "ловкость семь", "ловкость VIII": "ловкость в+осемь",
+            "ловкость iv": "ловкость iv", "Diablo IV": "Diablo IV", "жми V": "жми V", "ловкость V": "ловкость V",
+            # Огри, Андер as written after a preposition («=!»), in their forms
+            "для огри": "для +Огри", "для андер": "для +Андер", "к андеру": "к +Андеру", "с андером": "с +Андером",
+            "о ружье": "о ружье", "ружье": "ружьё",                      # ... and a replacement's «ё» that a case drops stays dropped
+            "почем стак?": "почём стак?", "Почем?": "Почём?",            # «ё» from yo_safe.txt, the capital kept
+            # names stressed as the player says them, in every form; an entry's reading with one inside too («АБ»)
+            "в Арати": "в Ар+ати", "го на АБ": "го на Низину Ар+ати", "квесты в Танарисе": "квесты в Тан+арисе",
+            "Руины Лордерона": "Руины Лордер+она", "на Дреноре": "на Дрен+оре", "армия Артаса": "армия +Артаса",
+            "таурены и тауренов": "таур+ены и таур+енов", "от мурлоков": "от м+урлоков", "Сульфураса": "Сульф+ураса",
+            "в Дарнасе": "в Дарн+асе", "из Терамора": "из Терам+ора", "WSG": "Ущелье Песни Войны",
+            # Мулгор: the stress the player says, in every form
+            "в Мулгор": "в М+улгор", "из Мулгора": "из М+улгора",
+            # «прокать» (a proc): пр+окает; «прокачка», «прокат» and «проку» are other words
+            "хреново прокает на пале": "хреново пр+окает на пале", "у меня прокнуло": "у меня пр+окнуло",
+            "прокачка идёт": "прокачка идёт", "прокат лодок": "прокат лодок", "без проку": "без проку",
             "продам меч за 5к": "продам меч за пять тысяч",
             "за 5з 20с": "за пять золотых двадцать серебра",
             "2г50с": "два золотых пятьдесят серебра", "за 5з20с": "за пять золотых двадцать серебра",
@@ -1028,6 +1053,12 @@ class Pipeline(unittest.TestCase):
 
     def test_v_dushe_is_the_soul(self):
         self.check({"я в душе не знаю": "я в душ+е не знаю", "Добрый в душе": "Добрый в душ+е", "душевный": "душевный"})
+
+    def test_po_chem_apart_is_the_price(self):
+        # «по чем» typed apart: «почём» (one word gets its «ё» from yo_safe.txt, test_lines); the phrase only,
+        # no stem: «по чему», «по чемпиону» stay
+        self.check({"по чем стак?": "почём стак?", "По чем": "почём", "судя по чему": "судя по чему",
+                    "по чемпиону": "по чемпиону", "в почему": "в почему"})
 
     def test_np_by_case(self):
         # «нп» in lower case (or «Нп» starting a phrase) is «без проблем», the dungeon only in capitals
