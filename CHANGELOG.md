@@ -22,7 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The installer puts the addon into the games
 
-  After installing, a page «Аддон в игры» lists the World of Warcraft clients found (Forever and retail, found as the launcher finds them), each with its folder and the addon there, every box ticked (retail's marked «ритейл мало тестировался»). Next installs the addon into the ticked ones; one that fails is said, with the launcher's «установить аддон» to try again. No game found, or a silent install: no page.
+  After installing, a page «Аддон в игры» lists the World of Warcraft clients found (Forever and retail, found as the launcher finds them), each with its folder and the addon there («установлен 0.4.0, обновится до 0.6.0», «аддон не установлен»), every box ticked; with retail found, a line under the list says the addon is little tested there. Next installs the addon into the ticked ones; one that fails is said, with the launcher's «установить аддон» to try again. No game found, or a silent install: no page.
 
 - The log says how soon a line was heard
 

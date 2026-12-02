@@ -177,19 +177,23 @@ def game_folder(text: str, game: str) -> str:
 
 def setup_games(config: dict, version: str | None = None) -> list[str]:
     """The installer's page «Аддон в игры» (installer/BarrensVoice.iss, `bv --find-games`): a line per game found, its
-    key, a tab and what its box says (the folder and the addon there; every box starts ticked)."""
+    key, a tab and what its box says (the folder and the addon there; every box starts ticked); with retail among them,
+    a last line "note", a tab and the words under the list."""
     version = version or addon_version()
+    games = find_games(config)
     lines = []
-    for g in find_games(config):
+    for g in games:
         if g.addon is None:
-            state = "аддона нет"
+            state = "аддон не установлен"
         elif g.addon == version:
-            state = f"аддон {g.addon} уже стоит"
+            state = f"установлен {g.addon}"
+        elif newer(version, g.addon):
+            state = f"установлен {g.addon}, обновится до {version}"
         else:
-            state = f"аддон {g.addon} станет {version}"
-        if g.key == "retail":
-            state += ", ритейл мало тестировался"
+            state = f"установлен {g.addon}, заменится на {version}"
         lines.append(f"{g.key}\t{g.name} — {g.root} ({state})")
+    if any(g.key == "retail" for g in games):
+        lines.append("note\tАддон в WoW Retail мало тестировался.")
     return lines
 
 

@@ -87,16 +87,28 @@ Type: files; Name: "{app}\barrens-voice.install"
 [Code]
 { The page «Аддон в игры», after installing: the games the program just installed finds (bv --find-games, as the
   launcher finds them: launcher.model.setup_games), a box each, all ticked; Next puts the addon into the ticked ones
-  (bv --install-addon <game>). Nothing found, or a silent install: no page (the launcher offers the addon too). }
+  (bv --install-addon <game>). Nothing found, or a silent install: no page (the launcher offers the addon too). A
+  line "note" of the list is said under it (GamesNote: retail's «мало тестировался»), not as a box. }
 var
   GamesPage: TInputOptionWizardPage;
+  GamesNote: TNewStaticText;
   GameKeys: TArrayOfString;
   GamesLooked: Boolean;
 
 procedure InitializeWizard;
 begin
   GamesPage := CreateInputOptionPage(wpInfoAfter, 'Аддон в игры', 'Куда поставить аддон Barrens Voice',
-    'Отметь игры, в которые поставить аддон. Можно и потом: «установить аддон» в лаунчере.', False, False);
+    'Отметь игры, в которые поставить аддон.' + #13#10#13#10 +
+    'Если не хочешь устанавливать сейчас, то можно поставить потом через лаунчер: кнопка «установить аддон» справа от игры.',
+    False, False);
+  GamesPage.CheckListBox.Height := GamesPage.CheckListBox.Height - ScaleY(28);
+  GamesNote := TNewStaticText.Create(GamesPage);
+  GamesNote.Parent := GamesPage.Surface;
+  GamesNote.Left := GamesPage.CheckListBox.Left;
+  GamesNote.Top := GamesPage.CheckListBox.Top + GamesPage.CheckListBox.Height + ScaleY(8);
+  GamesNote.Width := GamesPage.CheckListBox.Width;
+  GamesNote.Anchors := [akLeft, akRight, akBottom];
+  GamesNote.Caption := '';
 end;
 
 function AppPython: String;
@@ -254,6 +266,11 @@ begin
       Continue;
     Key := Copy(Line, 1, Tab - 1);
     Delete(Line, 1, Tab);
+    if Key = 'note' then
+    begin
+      GamesNote.Caption := Line;
+      Continue;
+    end;
     SetArrayLength(GameKeys, GetArrayLength(GameKeys) + 1);
     GameKeys[GetArrayLength(GameKeys) - 1] := Key;
     GamesPage.Values[GamesPage.Add(Line)] := True;

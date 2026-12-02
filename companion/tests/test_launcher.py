@@ -84,17 +84,22 @@ class Games(unittest.TestCase):
             self.assertEqual(find_games({}, extra=[Path(d)]), [])
 
     def test_the_installers_page_lists_the_games_found(self):
-        # the page «Аддон в игры» (installer/BarrensVoice.iss): key, tab, what the box says; every box ticked
+        # the page «Аддон в игры» (installer/BarrensVoice.iss): key, tab, what the box says; every box ticked. Retail's
+        # «мало тестировался» is a line under the list («note»), not in the brackets with the addon's version
         from bv.launcher.model import setup_games
         with tempfile.TemporaryDirectory() as d:
             forever = make_game(Path(d) / "WoW" / "_forever_", "0.4.0")
             retail = make_game(Path(d) / "WoW" / "_retail_")
             lines = setup_games({"game_dirs": {"forever": str(forever), "retail": str(retail)}}, "0.6.0")
-            self.assertEqual(lines, [f"forever\tWoW Forever — {forever} (аддон 0.4.0 станет 0.6.0)",
-                                     f"retail\tWoW Retail — {retail} (аддона нет, ритейл мало тестировался)"])
+            self.assertEqual(lines, [f"forever\tWoW Forever — {forever} (установлен 0.4.0, обновится до 0.6.0)",
+                                     f"retail\tWoW Retail — {retail} (аддон не установлен)",
+                                     "note\tАддон в WoW Retail мало тестировался."])
             make_game(Path(d) / "Same" / "_forever_", "0.6.0")
             lines = setup_games({"game_dirs": {"forever": str(Path(d) / "Same" / "_forever_")}}, "0.6.0")
-            self.assertTrue(lines[0].endswith("(аддон 0.6.0 уже стоит)"), lines)
+            self.assertEqual(lines, [f"forever\tWoW Forever — {Path(d) / 'Same' / '_forever_'} (установлен 0.6.0)"])
+            make_game(Path(d) / "New" / "_forever_", "0.7.0b1")                 # a newer one, from the addon sites
+            lines = setup_games({"game_dirs": {"forever": str(Path(d) / "New" / "_forever_")}}, "0.6.0")
+            self.assertTrue(lines[0].endswith("(установлен 0.7.0b1, заменится на 0.6.0)"), lines)
 
     def test_the_installer_puts_the_addon_into_a_ticked_game(self):
         from unittest import mock
