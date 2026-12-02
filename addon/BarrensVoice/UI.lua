@@ -130,8 +130,9 @@ end
 --- A page to visit (one of ns.LINKS): an icon if given, its name, the address in a box (a click selects
 --- it, Ctrl+C copies it; typing does not change it), and «Копировать» and «Открыть», which the companion
 --- does (Core.lua ns.CopyLink, ns.OpenLink). `width` from `x` to the last button. Returns the row's height.
---- `icon` is a texture path, shown 20x20.
-function UI.LinkRow(parent, x, y, width, key, icon)
+--- `icon` is a texture path, shown 20x20. `nameless`: no name, the box from the row's start - for a row whose line
+--- above already says what the address is.
+function UI.LinkRow(parent, x, y, width, key, icon, nameless)
     local link = ns.LINKS[key]
     local left = x
     if icon then
@@ -141,11 +142,14 @@ function UI.LinkRow(parent, x, y, width, key, icon)
         t:SetTexture(icon)
         left = x + 26
     end
-    local name = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    name:SetPoint("TOPLEFT", left, y - 4)
-    name:SetWidth(84)
-    name:SetJustifyH("LEFT")
-    name:SetText(link[1])
+    local name
+    if not nameless then
+        name = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        name:SetPoint("TOPLEFT", left, y - 4)
+        name:SetWidth(84)
+        name:SetJustifyH("LEFT")
+        name:SetText(link[1])
+    end
     local open = UI.Button(parent, "Открыть", 76, function() ns.OpenLink(key) end)
     open:SetPoint("TOPLEFT", x + width - 76, y)
     UI.Tooltip(open, link[3] and "Закроет настройки и покажет в чате ссылку на сообщество, а если ты уже в нём, скажет "
@@ -159,7 +163,11 @@ function UI.LinkRow(parent, x, y, width, key, icon)
     local box = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
     box:SetHeight(20)
     box:SetAutoFocus(false)
-    box:SetPoint("LEFT", name, "RIGHT", 8, 0)
+    if name then
+        box:SetPoint("LEFT", name, "RIGHT", 8, 0)
+    else
+        box:SetPoint("LEFT", parent, "TOPLEFT", left + 6, y - 11)   -- the template's frame starts 5 px left of the box
+    end
     box:SetPoint("RIGHT", copy, "LEFT", -10, 0)
     box:SetText(link[2])
     box:SetCursorPosition(0)

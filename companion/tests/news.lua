@@ -461,11 +461,13 @@ do  -- the window: newest first, every item, nothing runs off the box or into an
     end
     -- the window: the line on top, the box, the changelog's line and row - in this order, inside the window
     local window = _G.BarrensVoiceNews
-    local top, foot, row
+    local top, foot, row, close
     for _, r in ipairs(window._regions) do
         if r._kind == "FontString" and r._text:find("^Сверху") then top = r end
         if r._kind == "FontString" and r._text:find("^Подробный список") then foot = r end
         if r._text == "Открыть" then row = r end
+        if r._text == "Закрыть окно" then close = r end
+        assert(r._text ~= "Изменения", "no name before the address: the line above says it")
     end
     local box = window._regions[#window._regions]
     for _, r in ipairs(window._regions) do if r._points.BOTTOMRIGHT then box = r end end
@@ -475,8 +477,25 @@ do  -- the window: newest first, every item, nothing runs off the box or into an
     assert(topEnd < boxTop and boxBottom - boxTop >= 300, ("the box under the top line, tall enough: %d"):format(boxBottom - boxTop))
     assert(boxBottom < footTop and footTop + foot:GetStringHeight() <= -row._points.TOPLEFT[2], "the footer under the box")
     assert(-row._points.TOPLEFT[2] + 22 <= W.HEIGHT - 8, "the row inside the window")
-    assert(row._points.TOPLEFT[1] + 76 <= W.WIDTH - 8 and foot._w + foot._points.TOPLEFT[1] <= W.WIDTH - 8,
+    assert(close and close._points.TOPLEFT[2] == row._points.TOPLEFT[2], "«Закрыть окно» in the changelog's row")
+    assert(row._points.TOPLEFT[1] + 76 + 16 <= close._points.TOPLEFT[1], "a little apart from «Открыть», right of it")
+    assert(close._points.TOPLEFT[1] + close._w <= W.WIDTH - 8 and foot._w + foot._points.TOPLEFT[1] <= W.WIDTH - 8,
         "nothing past the right edge")
+    assert(12 * 7 + 2 * 12 <= close._w, "the label between the button's caps, at about 7 px a letter")
+    -- the address keeps its room: 258 px before the button (with «Изменения» before it in a 580 window)
+    local copy, address
+    for _, r in ipairs(window._regions) do
+        if r._text == "Копировать" then copy = r end
+        if r._kind == "EditBox" then address = r end
+    end
+    local copyLeft = row._points.TOPLEFT[1] + copy._points.RIGHT[3] - copy._w
+    local field = copyLeft + address._points.RIGHT[3] - address._points.LEFT[3]
+    assert(field >= 250, ("the address keeps its room: %d"):format(field))
+    local at = address._points.LEFT
+    assert(at[1] == window and at[2] == "TOPLEFT" and at[3] >= 22 and at[4] == row._points.TOPLEFT[2] - 11,
+        "the address from the row's start, on the buttons' line")
+    close._scripts.OnClick(close)
+    assert(not W.IsShown(), "«Закрыть окно» closes it")
     W.Hide()
     out("window layout ok")
 end
@@ -498,13 +517,15 @@ end
 do  -- the settings: the check box on «Общее», the button on «Помощь»; /bv news and /bv help
     fresh()
     ns.Options.Open("help")
-    local check, button
+    local check, button, named
     for _, f in ipairs(created) do
         local label = rawget(f, "label")
         if label and label._text == "Окно «Что нового» после обновлений" then check = f end
         if f._kind == "Button" and f._text == "Что нового" then button = f end
+        if f._kind == "FontString" and f._text == "Discord" then named = f end
     end
     assert(check and button, "the check box and the button")
+    assert(named, "the links on «Помощь» keep their names")
     rawget(check, "refresh")()
     assert(check._checked, "on by default")
     check:SetChecked(false)

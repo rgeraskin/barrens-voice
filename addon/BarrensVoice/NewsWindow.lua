@@ -1,15 +1,15 @@
 -- The «Что нового» window (/bv news; by itself after an update with something big, News.lua): every entry the
 -- installed version (the program's) has, newest first - the title, the version and the date, the items - in a
--- scrolling box, and under it the whole changelog on GitHub (UI.LinkRow: the address, «Копировать», «Открыть»). A
--- window of its own (UI.Window: it moves and closes on Escape), unlike the other *Window.lua files, which fill a
--- settings tab.
+-- scrolling box, and under it the whole changelog on GitHub (UI.LinkRow: the address, «Копировать», «Открыть») and,
+-- a little apart from them, «Закрыть окно». A window of its own (UI.Window: it moves and closes on Escape), unlike
+-- the other *Window.lua files, which fill a settings tab.
 local _, ns = ...
 local UI = ns.UI
 
 local W = {}
 ns.NewsWindow = W
 
-W.WIDTH, W.HEIGHT = 580, 520
+W.WIDTH, W.HEIGHT = 620, 520
 local SIDE = 22               -- the texts' inset from the window's sides
 local BOX = 14                -- the box's
 local TOP = -36               -- the line on top, under the title bar
@@ -17,6 +17,8 @@ local FOOT = 74               -- the box ends this far above the window's bottom
 W.CONTENT_W = W.WIDTH - 2 * BOX - 8 - 28   -- the scroll area's width: the box's padding, the scroll bar
 W.BULLET = 16                 -- an item's indent: its marker sits in it
 local GAP_ENTRY, GAP_ITEM = 18, 6
+W.CLOSE_W = 112               -- «Закрыть окно»
+local CLOSE_GAP = 16          -- it stands apart from the changelog's buttons: it is not one of them
 
 local TOP_TEXT = "Сверху — самое новое. Снова открыть это окно — кнопкой на вкладке «Помощь» в настройках. Там же — "
     .. "куда писать об ошибках и идеях."
@@ -105,10 +107,14 @@ local function Build()
     content = CreateFrame("Frame", nil, scroll)
     content:SetSize(W.CONTENT_W, 1)
     scroll:SetScrollChild(content)
-    -- the changelog: the line, then the row (the address in a box, «Копировать», «Открыть»), a row's height apart
+    -- the changelog: the line, then the row (the address in a box, «Копировать», «Открыть»), a row's height apart;
+    -- «Закрыть окно» at the row's right end. The row has no name («Изменения»): the line says it, and the address
+    -- keeps the room it had before the button
     UI.Text(window, "GameFontHighlight", SIDE, -(W.HEIGHT - FOOT + 8), W.WIDTH - 2 * SIDE,
         "Подробный список изменений — на GitHub, на английском:")
-    UI.LinkRow(window, SIDE, -(W.HEIGHT - 44), W.WIDTH - 2 * SIDE, "changelog")
+    UI.LinkRow(window, SIDE, -(W.HEIGHT - 44), W.WIDTH - 2 * SIDE - W.CLOSE_W - CLOSE_GAP, "changelog", nil, true)
+    local close = UI.Button(window, "Закрыть окно", W.CLOSE_W, function() W.Hide() end)
+    close:SetPoint("TOPLEFT", W.WIDTH - SIDE - W.CLOSE_W, -(W.HEIGHT - 44))
 end
 
 --- Open the window on top, scrolled to the newest entry.
