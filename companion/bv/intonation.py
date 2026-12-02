@@ -19,10 +19,20 @@ from __future__ import annotations
 
 import re
 
-QUESTION_WORDS = {"кто", "что", "чего", "чему", "чем", "кого", "кому", "кем", "где", "куда", "откуда", "когда",
-                  "как", "почему", "зачем", "отчего", "сколько", "какой", "какая", "какое", "какие", "каков",
-                  "какова", "чей", "чья", "чьё", "чье", "чьи", "каким", "какую", "какого", "скольких"}
+# in every case (a preposition before them is skipped: "В каком данже?", "До скольки рейд?"), and the chat's spellings
+QUESTION_WORDS = {"кто", "кого", "кому", "кем", "ком", "что", "чего", "чему", "чем", "чём",
+                  "где", "куда", "откуда", "когда", "как", "почему", "зачем", "отчего", "почём", "почем",
+                  "сколько", "скольких", "скольким", "сколькими", "скольки", "насколько",
+                  "какой", "какая", "какое", "какие", "какого", "какому", "каким", "каком", "какую", "каких", "какими",
+                  "каков", "какова", "каково", "каковы",
+                  "чей", "чья", "чьё", "чье", "чьи", "чьего", "чьему", "чьим", "чьём", "чьем", "чьей", "чью", "чьих",
+                  "чьими",
+                  "чё", "че", "чо", "шо", "скок", "нафига"}
 LEADING = {"а", "и", "но", "ну", "так", "ой", "эй", "слушай", "слушайте"}   # skipped before the question word
+# one of these right before the question word is skipped too: "За сколько продашь?", "С кем идёшь?", "В чём дело?"
+PREPOSITIONS = {"в", "во", "на", "о", "об", "обо", "за", "с", "со", "у", "к", "ко", "по", "до", "от", "из", "для",
+                "без", "про", "при", "через", "под", "над", "перед", "после", "из-за", "из-под", "вместо", "против",
+                "насчёт", "насчет", "кроме", "ради", "между", "около", "возле", "среди"}
 VOWELS = "аеёиоуыэюя"
 WORD = re.compile(r"[а-яё+]+(?:-[а-яё+]+)*")   # "кто-нибудь" is one word, and not a question word
 
@@ -36,18 +46,30 @@ def _last_sentence(text: str) -> str:
     return re.split(r"(?<=[.!?…])\s+", text.strip())[-1]
 
 
+COLON = re.compile(r":\s+")   # "12:30" is no colon here
+
+
 def question_word(text: str) -> int | None:
     """Index (among the words of `text`, "+" kept in them) of the question word that opens the last
-    sentence when it is a question: "Ну кто идёт?" -> 1. None for statements and yes/no questions."""
+    sentence when it is a question: "Ну кто идёт?" -> 1, "А с кем?" -> 2. None for statements and yes/no
+    questions. It is looked for at the sentence's start, then after each colon in it, the first found wins: the
+    name said before a chat line is one piece with it ("В+ася спр+ашивает: Кт+о идёт?" -> 2), and a line has its
+    own ("Что л+учше: меч или топ+ор?" -> 0)."""
     text = text.lower()
     if not text.rstrip().endswith("?"):
         return None
     words = WORD.findall(text)
-    last = WORD.findall(_last_sentence(text))
-    i = len(words) - len(last)
-    while i < len(words) and words[i].replace("+", "") in LEADING:
-        i += 1
-    return i if i < len(words) and words[i].replace("+", "") in QUESTION_WORDS else None
+    plain = [w.replace("+", "") for w in words]
+    last = _last_sentence(text)
+    for start in [0] + [m.end() for m in COLON.finditer(last)]:
+        i = len(words) - len(WORD.findall(last[start:]))
+        while i < len(words) and plain[i] in LEADING:
+            i += 1
+        if i + 1 < len(words) and plain[i] in PREPOSITIONS and plain[i + 1] in QUESTION_WORDS:
+            i += 1
+        if i < len(words) and plain[i] in QUESTION_WORDS:
+            return i
+    return None
 
 
 def is_yes_no(text: str) -> bool:

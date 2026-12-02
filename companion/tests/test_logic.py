@@ -1344,6 +1344,37 @@ class Questions(unittest.TestCase):
         self.assertEqual(stressed_vowel("Ск+олько ст+оит?", 0), (0, 4))
         self.assertEqual(stressed_vowel("Почем+у т+ы?", 0), (2, 4))
         self.assertEqual(stressed_vowel("Ну где?", 1), (1, 2))
+        # a price asked falls as any question word's: «почём» (the dictionary's for «по чем» too)
+        self.assertEqual(kind("Почём ст+ак?"), "wh")
+        self.assertEqual(question_word("а почём щас г+олда?"), 1)
+        self.assertEqual(stressed_vowel("почём ст+ак?", 0), (1, 3))
+        # the name said before the line (the addon's default) is one piece with it: the question starts after the colon
+        self.assertEqual(question_word("В+ася спр+ашивает: Кт+о идёт?"), 2)
+        self.assertEqual(stressed_vowel("В+ася спр+ашивает: Кт+о идёт?", 2), (6, 9))
+        self.assertEqual(kind("В+ася, +общий: кт+о идёт?"), "wh")
+        self.assertEqual(kind("В+ася: почём ст+ак?"), "wh")
+        self.assertEqual(kind("В+ася спр+ашивает: Ид+ёшь с н+ами?"), "yes_no")
+        self.assertEqual(kind("Рейд в 12:30, кто идёт?"), "yes_no")        # no space after it: no cut
+        # the sentence's start first, then after each colon: a colon in the line itself, a second one after the name
+        self.assertEqual(question_word("Что л+учше: меч или топ+ор?"), 0)
+        self.assertEqual(question_word("В+ася спр+ашивает: Что л+учше: меч или топ+ор?"), 2)
+        self.assertEqual(question_word("В+ася спр+ашивает: Вним+ание: кто идёт?"), 3)
+        # a question with no Russian word after the name is still one: the whole sentence is asked for a word
+        for text in ("В+ася спр+ашивает: ?", "В+ася спр+ашивает: ??", "В+ася спр+ашивает: any tank?"):
+            self.assertEqual(kind(text), "yes_no", text)
+        self.assertEqual(question_word("За ск+олько прод+ашь?"), 1)
+        self.assertEqual(question_word("а с кем идёшь?"), 2)
+        self.assertEqual(question_word("Во ск+олько рейд?"), 1)
+        for text in ("У ког+о есть ключ?", "В чём пробл+ема?", "о чём речь?", "По чем+у стрел+ять?", "из-за чег+о?"):
+            self.assertEqual(kind(text), "wh", text)
+        for text in ("На ком шмот?", "Через ск+олько рейд?", "В к+аком д+анже?", "С как+ими р+унами?", "Но о ком?",
+                     "До ск+ольки рейд?", "К как+ому б+оссу?", "В чьей гр+уппе?", "На чью ст+орону?", "Вм+есто ког+о?",
+                     "Пр+отив ког+о?", "Насчёт чег+о?", "Наск+олько д+олго?", "чё д+елать?", "Ск+ок ст+оит?", "Наф+ига?", "Чо как?"):
+            self.assertEqual(kind(text), "wh", text)
+        # ... and a yes/no question stays one: no question word after it, a «-то» word, any other word before it
+        for text in ("В гр+уппу идёшь?", "С кем-то идёшь?", "На к+ого-нибудь?", "с с+умкой?", "Зн+аешь кто идёт?",
+                     "В к+аком-то см+ысле да?"):
+            self.assertEqual(kind(text), "yes_no", text)
 
     def test_yes_no(self):
         from bv.intonation import is_yes_no

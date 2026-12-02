@@ -104,6 +104,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A question with a question word falls after the speaker's name too
+
+  With names said (the default) the name and the line are one piece for F5 («Вася спрашивает: Кто идёт?»), and the question word was looked for at «Вася»: never found, so every such question ended lifted, as a yes/no question. The question word is now looked for at the sentence's start, then after each colon in it («Вася спрашивает: Что лучше: меч или топор?»); a «?» alone after the name still ends lifted.
+
+- A price question falls, as any question with a question word
+
+  «Почём стак?» ended lifted, as a yes/no question: «почём» was not among the question words. It is now, and the peak goes to its «ё».
+
+- A question with a preposition before its question word falls too
+
+  «За сколько продашь?», «С кем идёшь?», «В чём дело?», «У кого есть ключ?» ended lifted, as yes/no questions: only particles («а», «ну») were skipped before the question word. One preposition is now skipped as well («до скольки», «вместо кого», «насчёт чего»), the question words are there in every case («чём», «ком», «какому», «скольки», «чьей») and as chat spells them («чё», «чо», «шо», «скок», «нафига»); «С кем-то идёшь?», «Знаешь, кто идёт?» stay yes/no questions.
+
 - A dictionary word declined after a preposition keeps its own «е» and its stress
 
   pymorphy wrote «ё» where the word has «е», and the stress went with it: «для гномер» was «для Гномрёгана», «для ratchet» «для рэтчёта». The part the declined form shares with the replacement is now taken as the replacement writes it: «для Гномрег+ана», «для рэтчета».
