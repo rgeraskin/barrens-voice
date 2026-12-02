@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 >
 > Release dates are the GitHub release's publication date (UTC). Versions before 0.4.0 had no GitHub release: their date is the release commit's, and their tags were set later on those commits.
 
-## [0.6.0] - Unreleased
+## [0.6.0] - 2026-12-03
 
 ### Added
 
@@ -42,7 +42,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - «Голоса рас: Качество · Баланс · Скорость» in the launcher's settings
 
-  F5's steps a line (`f5_steps`): 10 (Качество, the default), 8 (Баланс) or 6 (Скорость), the number in each choice's hint. 8 and 6 are the same model with its step tables put on a coarser grid (after the fork sokol-rc/barrens-voice): a line is made about a fifth (8) or half again (6) sooner and the video card is freed sooner. With DirectML each step is one hitch of the game's frame, about 70 ms (up to 110) whatever the number of steps: 8 has a fifth fewer of them, 6 about 40 % fewer (measured with DirectML on an NVIDIA card and a stand-in for the game; with CUDA there are none), and the hints say so. By ear nearly the same; at 6 a stress was heard on the wrong syllable now and then (the dictionary's too) or a syllable blurred - the cause not checked yet. The rewritten model is made at the first choice (a couple of seconds) and kept in the cache, about 660 MB: another number replaces it, 10 removes it; a rewrite that fails falls back to 10, said in the log. Each choice's hint says what it brings. The program gets the `onnx` package for it.
+  F5's steps a line (`f5_steps`): 10 (Качество, the default), 8 (Баланс) or 6 (Скорость), the number in each choice's hint. 8 and 6 are the same model with its step tables put on a coarser grid (after the fork sokol-rc/barrens-voice): a line is made about a fifth (8) or half again (6) sooner and the video card is freed sooner. With DirectML each step is one hitch of the game's frame, about 70 ms (up to 110) whatever the number of steps: 8 has a fifth fewer of them, 6 about 40 % fewer (measured with DirectML on an NVIDIA card and a stand-in for the game; with CUDA there are none), and the hints say so. By ear nearly the same; a stress on the wrong syllable now and then is F5's own at any number of steps, 10 too (docs/bugs.md), and at 6 a long line has some noise now and then. The rewritten model is made at the first choice (a couple of seconds) and kept in the cache, about 660 MB: another number replaces it, 10 removes it; a rewrite that fails falls back to 10, said in the log. Each choice's hint says what it brings. The program gets the `onnx` package for it.
 
 ### Changed
 
@@ -82,8 +82,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
   «аук» (the auction house) as «аукци+он», as its other forms: it was «аукц+ион».
 
-  «ПВЕ», «PvE» not declined after a preposition: «для пве» was «для пэ-вэ-йи», «в пве» «в пэ-вэ-йю». The entries moved to the dictionary's second part, as every «=!» one.
-
   «Огри», «Оргри» (Orgrimmar) as «+Огри», «+Оргри», «Андер» (the Undercity) as «+Андер» in its forms, not declined: RUAccent said «огр+и», «анд+ер».
 
   «Ун'Горо» as «Ун'Г+оро» (uhn-GOH-roh, warcraft.wiki.gg), typed with an apostrophe, a space, a dash or as one word, not declined: RUAccent left it unstressed.
@@ -100,7 +98,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
   «по чем» typed apart as «почём» (a price): it was read «по чем». One word, «почем», had its «ё» already.
 
-  PvE and ПВЕ as «пэвэ+е», PvP and ПВП as «пэв+э п+э», as a player chose by ear: PvE was spelt «пэ-вэ-й+е». Neither is declined («для пвп», «в пве»); «пвпшник», «пвпшер» stay as they were. ВК and VK (VKontakte) as «вэк+а», not declined either («в вк», «из вк»).
+  PvE and ПВЕ as «пэвэ+е», PvP and ПВП as «пэв+э п+э», as a player chose by ear: PvE was spelt «пэ-вэ-й+е», and declined after a preposition («для пве» was «для пэ-вэ-йи», «в пве» «в пэ-вэ-йю»). Neither is declined now («для пвп», «в пве»): the entries are in the dictionary's second part, as every «=!» one. «пвпшник», «пвпшер» stay as they were. ВК and VK (VKontakte) as «вэк+а», not declined either («в вк», «из вк»).
 
   A Roman number II to IV or VI to VIII after a Russian word - a rank in an enchant's or an item's name («ловкость IV») - as a word («чет+ыре»): F5 read the Latin letters. In capitals only; «I» stays (it is the English «I» too), and «V» (a key: «жми V»).
 
@@ -160,7 +158,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - A race voice's long line is made in pieces of up to 15 seconds
 
-  F5 made a line's every part in one go, its reference voice included, and it was taught on clips of up to 30 seconds (upstream cuts at 22 with the reference): a long trade offer came out blurred at its end, at 6 and at 8 steps - its length the likely cause, not yet checked by ear. A part longer than `f5_part_seconds` (config.json, 15 seconds, at least 5) is now cut where a speaker pauses - at sentence ends, else at commas and dashes, between words into runs of about equal length only for a clause still too long, not after «и», «не», «в» -, each piece made on its own with a short pause between; a short sentence before a long one goes with its head; a dash ending a piece is read as a comma; the next piece is made while one plays.
+  F5 made a line's every part in one go, its reference voice included, and it was taught on clips of up to 30 seconds (upstream cuts at 22 with the reference): a long trade offer came out blurred at its end, at 6 and at 8 steps. A part longer than `f5_part_seconds` (config.json, 15 seconds, at least 5) is now cut where a speaker pauses - at sentence ends, else at commas and dashes, between words into runs of about equal length only for a clause still too long, not after «и», «не», «в» -, each piece made on its own with a short pause between; a short sentence before a long one goes with its head; a dash ending a piece is read as a comma; the next piece is made while one plays. By ear (beta 4, 8 and 6 steps) long lines now end whole.
 
 - A word in capitals that a dictionary stem takes has its ending in lower case too
 
@@ -567,7 +565,7 @@ The first public release, and the first on GitHub: an installer, updates by them
 
   The addon sends the chat to a companion program on Windows, which reads it aloud with a voice of its own for every player — race voices (F5-TTS) or Windows voices — and a slang dictionary («WTS» — «продам», «дд» — «дамагер»).
 
-[0.6.0]: https://github.com/rgeraskin/barrens-voice/compare/v0.5.0...HEAD
+[0.6.0]: https://github.com/rgeraskin/barrens-voice/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/rgeraskin/barrens-voice/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/rgeraskin/barrens-voice/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/rgeraskin/barrens-voice/compare/v0.2.1...v0.3.0
