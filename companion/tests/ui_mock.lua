@@ -357,6 +357,59 @@ for _, name in ipairs({ "reading", "general", "no such tab" }) do ns.Options.Ope
 assert(ns.Options.Current() == "general", "an unknown tab: the first one")
 print("tabs ok")
 ns.Minimap.Update()
+do  -- a square minimap (OneForAll's, 01.12.2026: the button went round it as if round): GetMinimapShape(), by quarters
+    local function near(a, b) return math.abs(a - b) < 1e-6 end
+    local off = ns.Minimap.Offset
+    local x, y = off(45, 55, 55)                              -- no shape: round
+    assert(near(x, 55 * math.cos(math.rad(45))) and near(y, x), "round: on the circle")
+    x, y = off(45, 55, 55, "SQUARE")
+    assert(near(x, 55) and near(y, 55), "square: in its corner " .. x .. " " .. y)
+    x, y = off(30, 55, 40, "SQUARE")
+    assert(near(x, 55) and near(y, 40 * math.tan(math.rad(30))), "square: on its right edge")
+    x, y = off(135, 55, 55, "CORNER-TOPLEFT")                 -- the round quarter of a corner minimap
+    assert(near(x, -55 * math.cos(math.rad(45))) and near(y, -x), "a round quarter: on the circle")
+    x, y = off(-45, 55, 55, "CORNER-TOPLEFT")                 -- ... its square bottom right
+    assert(near(x, 55) and near(y, -55), "a square quarter: on the edge")
+    x, y = off(225, 55, 40, "SIDE-LEFT")                     -- its round bottom left; a minimap less high than wide
+    assert(near(x, 55 * math.cos(math.rad(225))) and near(y, 40 * math.sin(math.rad(225))), "SIDE-LEFT: round there")
+    x, y = off(225, 55, 40, "SIDE-RIGHT")
+    assert(near(x, -55) and near(y, -40), "SIDE-RIGHT: its bottom left is square")
+    x, y = off(45, 55, 55, "NO SUCH SHAPE")
+    assert(near(x, 55 * math.cos(math.rad(45))), "an unknown shape: round")
+    -- the button itself: the shape asked as it is placed; a GetMinimapShape that errors is round
+    local mm
+    for _, f in ipairs(frames) do if f._scripts.OnDragStart and f._scripts.OnMouseWheel then mm = f end end
+    local angle0 = ns.db.minimapAngle
+    ns.db.minimapAngle = 45
+    GetMinimapShape = function() return "SQUARE" end
+    ns.Minimap.Position()
+    local p = mm._points[#mm._points]
+    assert(p[1] == "CENTER" and p[2] == Minimap and near(p[4], 55) and near(p[5], 55), "placed on the square's corner")
+    Minimap.GetHeight = function() return 80 end                -- a minimap less high than wide: its height counts
+    ns.Minimap.Position()
+    p = mm._points[#mm._points]
+    assert(near(p[4], 55) and near(p[5], 45), "the corner of a rectangle")
+    Minimap.GetHeight = nil
+    GetMinimapShape = function() error("broken") end
+    ns.Minimap.Position()
+    p = mm._points[#mm._points]
+    assert(near(p[4], 55 * math.cos(math.rad(45))), "a shape that errors: round")
+    -- at login once more: the minimap addon loaded after this one makes it square at its own PLAYER_LOGIN (OneForAll)
+    local after0, word, control, dictionary = C_Timer.After, ns.LoginWord, ns.SendControl, ns.SendDictionary
+    local later
+    C_Timer.After = function(_, f) later = f end
+    ns.LoginWord, ns.SendControl, ns.SendDictionary = function() end, function() end, function() end
+    GetMinimapShape = nil
+    ns.OnEvent("PLAYER_LOGIN")
+    GetMinimapShape = function() return "SQUARE" end      -- its PLAYER_LOGIN, after ours
+    assert(later, "placed again a moment after login")
+    later()
+    p = mm._points[#mm._points]
+    assert(near(p[4], 55) and near(p[5], 55), "on the square's corner after login")
+    C_Timer.After, ns.LoginWord, ns.SendControl, ns.SendDictionary = after0, word, control, dictionary
+    GetMinimapShape, ns.db.minimapAngle = nil, angle0
+    print("square minimap ok")
+end
 do  -- the wheel over the button: the volume, a notch 10 %, within 0..200, the settings' slider following
     local wheel
     for _, f in ipairs(frames) do

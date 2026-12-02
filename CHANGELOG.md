@@ -98,6 +98,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The minimap button follows the edge of a square minimap
+
+  With a square minimap (OneForAll's «Квадратная миникарта», ElvUI and the like) the button went round it as if it were round. It now asks `GetMinimapShape()`, the minimap addons' common agreement, after CatQuest's button: on the edge in a square quarter, on the circle in a round one; no such function - round. The shape is asked again a second after login: a minimap addon loaded after this one (OneForAll) makes the minimap square at its own login, after ours. A minimap made square during the game moves the button at the next drag or `/reload`.
+
 - The chat no longer starts a word in CatQuest's pause between quests taken in a row
 
   With «Ждать озвучку CatQuest/Wayfarer» the chat went on the moment the voice-over fell silent, and CatQuest pauses for a moment between the quests it reads one after another: the chat line began again, said a few letters or a word, and was cut by the next quest. Now the chat waits two seconds of silence after a quest or a story first (`QUIET_AFTER`); a quest that starts meanwhile keeps it waiting. An NPC's line has no such tail. A chain of quests is one pause now, so the addon says «pause» again every 30 s while it lasts, and the program counts its own 90 s limit from the last one: a chain longer than that no longer lets the cut line play over the third quest.

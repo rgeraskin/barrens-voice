@@ -1,7 +1,12 @@
--- The minimap button (as CatQuest's: on the minimap ring, dragged around it) and the entry in the
+-- The minimap button (on the minimap ring - on the edge of a square minimap - dragged around it) and the entry in the
 -- client's addon compartment. Left click: the settings window; right click: reading on/off; the mouse wheel over
 -- the button: the volume, as the slider on «Общее»; a settings frame takes it to the launcher, so the line playing
 -- follows at once.
+--
+-- The button's frame and textures, its drag round the ring and the square minimap's placement (the table of shapes by
+-- quarters and the ray to the rectangle's edge, ns.MiniOffset there) follow CatQuest's minimap button (CatQuest,
+-- Hub.lua; MIT, its text in THIRD_PARTY_NOTICES.txt); the table of shapes is the common one (LibDBIcon-1.0's
+-- minimapShapes too). The wheel, the tooltip and the addon compartment's entry are Barrens Voice's own.
 local _, ns = ...
 
 local M = {}
@@ -34,11 +39,46 @@ function M.SendSoon()
     if C_Timer then C_Timer.After(0.15, send) else send() end
 end
 
-local function Position()
-    local angle = math.rad(ns.db.minimapAngle or 160)
-    local radius = Minimap:GetWidth() / 2 + 5
+-- The minimap's shape by quarters, as the minimap addons tell it: GetMinimapShape(), the common agreement (no such
+-- function: round). OneForAll's square minimap says "SQUARE", and the button went round it as if it were round (the
+-- player, 01.12.2026); CatQuest's button follows the edge so, and this follows it (see the top). Quarters: 1 bottom right, 2 bottom left, 3 top right,
+-- 4 top left; true - that quarter is round.
+local SHAPES = {
+    ROUND = { true, true, true, true },
+    SQUARE = { false, false, false, false },
+    ["CORNER-TOPLEFT"] = { false, false, false, true },
+    ["CORNER-TOPRIGHT"] = { false, false, true, false },
+    ["CORNER-BOTTOMLEFT"] = { false, true, false, false },
+    ["CORNER-BOTTOMRIGHT"] = { true, false, false, false },
+    ["SIDE-LEFT"] = { false, true, false, true },
+    ["SIDE-RIGHT"] = { true, false, true, false },
+    ["SIDE-TOP"] = { false, false, true, true },
+    ["SIDE-BOTTOM"] = { true, true, false, false },
+    ["TRICORNER-TOPLEFT"] = { false, true, true, true },
+    ["TRICORNER-TOPRIGHT"] = { true, false, true, true },
+    ["TRICORNER-BOTTOMLEFT"] = { true, true, false, true },
+    ["TRICORNER-BOTTOMRIGHT"] = { true, true, true, false },
+}
+
+--- The button's offset from the minimap's centre at `angle` (degrees), `w` and `h` half its width and height (and the
+--- gap): on the circle in a round quarter, on the rectangle's edge in a square one. An unknown shape is round.
+function M.Offset(angle, w, h, shape)
+    local x, y = math.cos(math.rad(angle)), math.sin(math.rad(angle))
+    local quarters = SHAPES[shape or "ROUND"] or SHAPES.ROUND
+    if quarters[(x < 0 and 2 or 1) + (y > 0 and 2 or 0)] then return x * w, y * h end
+    local k = 1 / math.max(math.abs(x), math.abs(y))     -- the ray to the square's edge: the larger projection is 1
+    return x * k * w, y * k * h
+end
+
+--- The button where its angle puts it, by the minimap's shape now (a minimap made square during the game: at the next
+--- drag or /reload).
+function M.Position()
+    if not button then return end
+    local ok, shape = pcall(function() return GetMinimapShape and GetMinimapShape() end)
+    local x, y = M.Offset(ns.db.minimapAngle or 160, Minimap:GetWidth() / 2 + 5, Minimap:GetHeight() / 2 + 5,
+        ok and type(shape) == "string" and shape or nil)
     button:ClearAllPoints()
-    button:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * radius, math.sin(angle) * radius)
+    button:SetPoint("CENTER", Minimap, "CENTER", x, y)
 end
 
 local function ShowTooltip(self)
@@ -105,11 +145,11 @@ local function Create()
             local cx, cy = GetCursorPosition()
             local scale = Minimap:GetEffectiveScale()
             ns.db.minimapAngle = math.deg(math.atan2(cy / scale - my, cx / scale - mx))
-            Position()
+            M.Position()
         end)
     end)
     button:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
-    Position()
+    M.Position()
     M.Refresh()
 end
 

@@ -976,6 +976,9 @@ local function OnEvent(self, event, name, ...)
     end
     if event == "CLUB_ADDED" then ns.OnClubAdded(name) return end
     if event == "PLAYER_LOGIN" then
+        -- the minimap button once more, its shape asked again: an addon loaded after this one makes the minimap square
+        -- at its own PLAYER_LOGIN (OneForAll), after this handler - a second later every one of them has run
+        if C_Timer and C_Timer.After then C_Timer.After(1, ns.Minimap.Position) else ns.Minimap.Position() end
         ns.LoginWord()
         ns.SendControl()   -- the companion loads the voices chosen here
         ns.SendDictionary(true)
