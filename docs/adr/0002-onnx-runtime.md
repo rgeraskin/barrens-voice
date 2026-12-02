@@ -8,7 +8,7 @@
 
 ## Решение
 
-F5, экспортированный в ONNX (DakeQQ/F5-TTS-ONNX, 10 шагов), и Whisper в ONNX — на ONNX Runtime. На NVIDIA — сборка с CUDA (`onnxruntime-gpu`), на остальных видеокартах с DirectX 12 — DirectML. Установщик выбирает сборку по видеокарте. Сессию, которую ONNX Runtime молча перевёл на процессор, программа не принимает и читает голосами Windows.
+F5, экспортированный нами в ONNX инструментом DakeQQ/F5-TTS-ONNX (10 шагов), и Whisper в ONNX — на ONNX Runtime. На NVIDIA — сборка с CUDA (`onnxruntime-gpu`), на остальных видеокартах с DirectX 12 — DirectML. Установщик выбирает сборку по видеокарте. Сессию, которую ONNX Runtime молча перевёл на процессор, программа не принимает и читает голосами Windows.
 
 ## Альтернативы
 

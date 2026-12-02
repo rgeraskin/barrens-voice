@@ -910,7 +910,7 @@ function ns.LoginWord()
     if C_Timer then C_Timer.After(ns.LOGIN_DELAY, speak) else speak() end
 end
 
---- The first run's word (as CatQuest does it): what this is, that it needs the companion app, where
+--- The first run's word: what this is, that it needs the companion app, where
 --- the settings are.
 function ns.Welcome()
     print(SAY .. "|cffffd100добро пожаловать!|r Barrens Voice озвучивает чат: у каждого игрока свой голос, "

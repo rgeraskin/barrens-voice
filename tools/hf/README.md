@@ -38,4 +38,4 @@ Exported with [DakeQQ/F5-TTS-ONNX](https://github.com/DakeQQ/F5-TTS-ONNX) (Apach
 - F5-TTS — Yushen Chen et al., [SWivid/F5-TTS](https://github.com/SWivid/F5-TTS) (code MIT).
 - Russian fine-tune — Misha24-10.
 - Vocos — [charactr-platform/vocos](https://github.com/charactr-platform/vocos) (MIT), inside `F5_Decode.onnx`.
-- ONNX export — DakeQQ/F5-TTS-ONNX (Apache-2.0).
+- The ONNX export was made with DakeQQ/F5-TTS-ONNX (Apache-2.0).
