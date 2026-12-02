@@ -130,6 +130,7 @@ function ns.ReleaseHeld()
     local now, dropped = GetTime(), 0
     for _, h in ipairs(held) do
         if now - h.at <= HOLD_MAX then
+            if ns.ChatFade then ns.ChatFade.Queue(h.payload) end   -- on the clock of the program's queue
             ns.Strip.Push(h.payload)
             if ns.ChatFade then ns.ChatFade.Released(h.payload, h.at) end   -- its window again, for its reading
         else
@@ -221,6 +222,7 @@ end
 function ns.Deliver(payload)
     if not ns.db.enabled then return end
     if ns.db.waitForCatQuest == false or (#held == 0 and not QuestVoiceBusy()) then
+        if ns.ChatFade then ns.ChatFade.Queue(payload) end
         ns.Strip.Push(payload)
         return
     end

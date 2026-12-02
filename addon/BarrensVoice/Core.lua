@@ -885,6 +885,7 @@ end
 function ns.Stop()
     local options = ns.LineOptions()
     ns.Strip.PushNow(ns.ServiceFrame("stop", options, "-"))
+    if ns.ChatFade then ns.ChatFade.Clear() end   -- nothing waits to be read now: the windows' clock too
 end
 
 --- The word at login: every time whether the reading works (Companion.lua), the welcome on the first run, and

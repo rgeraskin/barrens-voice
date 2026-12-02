@@ -34,6 +34,15 @@ local FADE_OUT = 0.5   -- seconds to disappear
 local HIDE_DELAY = 1   -- seconds after the mouse leaves before the window fades
 local EDIT_IDLE = 0.35 -- the game's alpha of an edit box nobody types in (ChatFrameEditBox.lua, Deactivate)
 F.REVEAL = 10          -- seconds a line not read aloud keeps its window up
+F.HOLD_MAX = 60        -- at most, a window shown for a line read aloud waits for its reading (HoldFor)
+
+-- How long the program takes to say a line, roughly: the addon cannot hear it (no way back from the program
+-- during play), so it keeps a clock of what it sent. The race voices say about 9 signs a second at «Скорость»
+-- 100, the name and its verb counted (0.6.0b2-b3's logs, lines that waited in the program's queue), Windows
+-- voices about 14 (speech.py's 16, less a margin); the sound starts some 2.5 s after the line came for race voices
+-- (the synthesis: 2.3 s at the median), 0.7 s for Windows voices; a pause between lines.
+local PACE, START, GAP = { f5 = 9, sapi = 14 }, { f5 = 2.5, sapi = 0.7 }, 0.5
+local queueEnd, queued = 0, {}
 
 local hiddenFor, revealUntil, hooked = {}, {}, {}
 local driver
@@ -128,19 +137,70 @@ local function Step(frame, wanted, elapsed, top)
     end
 end
 
---- Show a window for REVEAL seconds (docked: with its tab strip) - if it is the one on screen (not a
---- tab in the background); returns whether it showed.
-function F.Reveal(cf)
-    local untilTime = GetTime() + F.REVEAL
+--- Show a window for `seconds` (REVEAL when not given; docked: with its tab strip) - if it is the one on screen
+--- (not a tab in the background); a longer showing already set stays. Returns whether it showed.
+function F.Reveal(cf, seconds)
+    local untilTime = GetTime() + (seconds or F.REVEAL)
     local dock = GENERAL_CHAT_DOCK
     if cf.isDocked and dock then
         local selected = FCFDock_GetSelectedWindow and FCFDock_GetSelectedWindow(dock)
         if selected and selected ~= cf then return false end
-        revealUntil[dock] = untilTime
+        revealUntil[dock] = math.max(revealUntil[dock] or 0, untilTime)
     end
-    revealUntil[cf] = untilTime
+    revealUntil[cf] = math.max(revealUntil[cf] or 0, untilTime)
     return true
 end
+
+local function Chars(s) return select(2, tostring(s or ""):gsub("[^\128-\191]", "")) end
+
+--- The engine a line goes to: its own "voice=" option, else the setting.
+local function Engine(options)
+    local voice = type(options) == "string" and options:match("voice=(%w+)") or (ns.db and ns.db.voices)
+    return voice == "sapi" and "sapi" or "f5"
+end
+
+--- When the program will have said `chars` signs it gets now: after all it was sent before (the queue's clock).
+local function Ends(chars, engine, now)
+    local rate = (tonumber(ns.db and ns.db.rate) or 100) / 100
+    return math.max(now + START[engine], queueEnd) + chars / (PACE[engine] * rate)
+end
+
+--- A line goes to the program (QuestVoice.lua, ns.Deliver and the lines held for CatQuest): its end on the queue's
+--- clock, kept by its text as typed - the chat window shows that text. Returns when it ends.
+function F.Queue(payload)
+    if type(payload) ~= "string" then return nil end
+    local fields = {}
+    for field in (payload .. "\31"):gmatch("([^\31]*)\31") do fields[#fields + 1] = field end
+    local now = GetTime()
+    local ends = Ends(Chars(fields[8]), Engine(fields[7]), now)   -- the text to say, its name and verb with it
+    -- never more than HOLD_MAX ahead: the program keeps a few lines waiting and drops the oldest (max_queue), so a
+    -- city's trade at one line in 3 s ran the clock an hour ahead and held every window a minute long after
+    queueEnd = math.min(ends + GAP, now + F.HOLD_MAX)
+    queued[#queued + 1] = { typed = fields[9], ends = ends, at = now }
+    if #queued > 20 then table.remove(queued, 1) end
+    return ends
+end
+
+--- Silence (/bv stop): the program dropped what waited.
+function F.Clear()
+    queueEnd, queued = 0, {}
+end
+
+--- How long a window shown for a line to be read (`typed`, as the chat shows it) stays up: till its reading is over
+--- and 2 s more, REVEAL at least and HOLD_MAX at most. A line the chat window shows before the addon sent it (who
+--- gets the chat event first is not known) is counted as if sent now, with some 20 signs for the name.
+local function HoldFor(typed, now)
+    local ends
+    for i = #queued, 1, -1 do
+        if queued[i].typed == typed and now - queued[i].at < 3 then
+            ends = queued[i].ends
+            break
+        end
+    end
+    ends = ends or Ends(Chars(typed) + 20, Engine(nil), now)
+    return math.min(F.HOLD_MAX, math.max(F.REVEAL, ends + 2 - now))
+end
+F.HoldFor = HoldFor   -- for the tests
 
 -- Events whose lines show the window though the companion reads them, if the player asked: setting.
 -- (Of the group's chat, the events Core.lua's EVENTS reads. One's own whispers, CHAT_MSG_WHISPER_INFORM and
@@ -168,9 +228,9 @@ function F.Released(payload, at)
         if ns.EVENTS and ns.EVENTS[event] == kind then setting = wanted end
     end
     if not (setting and ns.db[setting]) then return false end
-    local again = false
+    local again, typed = false, payload:match("\31([^\31]*)$")
     for frame, shown in pairs(askedAt) do
-        if shown >= (at or 0) - 1 and F.Reveal(frame) then again = true end
+        if shown >= (at or 0) - 1 and F.Reveal(frame, HoldFor(typed, GetTime())) then again = true end
     end
     if again and ns.db.debug then ns.Diag("окно чата показано снова: строка дождалась CatQuest/Wayfarer") end
     return again
@@ -212,7 +272,9 @@ local function OnAddMessage(self, text, _, _, _, _, _, _, event, args)
     local verdict = Verdict(text, event, args)
     local asked = verdict == "read" and ALWAYS_SHOW[event] and ns.db[ALWAYS_SHOW[event]]
     if verdict == "read" and not asked then return end
-    local shown = F.Reveal(self)
+    -- a line the player asked to see stays up while it is read: its window up to the end of its reading
+    local hold = asked and HoldFor(type(args) == "table" and args[1] or text, GetTime()) or nil
+    local shown = F.Reveal(self, hold)
     if shown and asked then askedAt[self] = GetTime() end
     if shown and ns.db.debug then        -- /bv debug: which line showed the window, and why
         local line = "(закрытый текст)"            -- a secret one (retail) cannot be looked at
@@ -222,8 +284,8 @@ local function OnAddMessage(self, text, _, _, _, _, _, _, event, args)
             line = tostring(text):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|K.-|k", ""):gsub("|K.*", "")
                 :gsub("|H.-|h(.-)|h", "%1")
         end
-        ns.Diag(("окно чата %s показано: %s — %s"):format(self.GetName and self:GetName() or "?", REASONS[verdict],
-            ns.Protocol.TrimUTF8(line, 90)))
+        ns.Diag(("окно чата %s показано%s: %s — %s"):format(self.GetName and self:GetName() or "?",
+            hold and (" на %d с"):format(hold) or "", REASONS[verdict], ns.Protocol.TrimUTF8(line, 90)))
     end
 end
 

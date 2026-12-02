@@ -1321,6 +1321,7 @@ local now = 1000
 GetTime = function() return now end
 ns.db.enabled, ns.db.fadeChat, ns.db.party, ns.db.self = true, true, true, false
 ns.ChatFade.Initialize()
+ns.ChatFade.Clear()   -- the lines the tests above sent at one moment are no queue to wait for here
 local function settle(seconds) for _ = 1, 10 do ns.ChatFade.Update(nil, seconds / 10) end end
 settle(2)
 assert(ChatFrame1:GetAlpha() == 0, "no mouse: transparent " .. ChatFrame1:GetAlpha())
@@ -1446,6 +1447,42 @@ ns.db.fadeWhisper, ns.db.fadeGuild = false, false
 line("CHAT_MSG_GUILD", "ещё раз", "Player-1-5")
 settle(0.3)
 assert(ChatFrame1:GetAlpha() == 0, "options off again: a guild line does not show it")
+-- a line the player asked to see stays up while it is read: its window waits for the program's queue - lines sent
+-- before it - and its own reading (ideas.md, 22.11.2026: six guild lines in 30 s, the window gone before the voice)
+ns.db.fadeGuild, ns.db.rate, ns.db.voices = true, 100, "f5"
+now = now + 20
+settle(2)
+do
+    local pushed = ns.Strip.Push
+    ns.Strip.Push = function() end
+    local long = ("Собираемся у входа в Мёртвые копи, танк уже там, ждём хила и ещё одного дамагера. "):rep(2)
+    for _ = 1, 3 do ns.Send("guild", "Вася-Степи", "Orc", 2, "WARRIOR", "", long) end
+    ns.Strip.Push = pushed
+    local hold = ns.ChatFade.HoldFor(long, now)
+    assert(hold > 40 and hold <= ns.ChatFade.HOLD_MAX, "three long lines queued: the third is read well after 10 s " .. hold)
+    line("CHAT_MSG_GUILD", long, "Player-1-5")
+    now = now + 25
+    settle(0.3)
+    assert(ChatFrame1:GetAlpha() == 1, "25 s later the line is not read yet: still shown")
+    now = now + hold
+    settle(2)
+    assert(ChatFrame1:GetAlpha() == 0, "read: out of sight")
+    assert(ns.ChatFade.HoldFor("го", now) == ns.ChatFade.REVEAL, "a short line, nothing queued: 10 s, as before")
+    ns.ChatFade.Queue(table.concat({ "guild", "Вася-Степи", "", "", "", "", "", long, long }, "\31"))
+    ns.Stop()
+    assert(ns.ChatFade.HoldFor("го", now) == ns.ChatFade.REVEAL, "/bv stop: nothing waits")
+    assert(ns.ChatFade.HoldFor(("а"):rep(2000), now) == ns.ChatFade.HOLD_MAX, "60 s at most")
+    -- trade in a city: a long line every 3 s for 10 minutes; a minute after it stops, a short line waits no more
+    local line64 = table.concat({ "say", "Вася-Степи", "", "", "", "", "", ("ы"):rep(64), "ы" }, "\31")
+    for _ = 1, 200 do
+        ns.ChatFade.Queue(line64)
+        now = now + 3
+    end
+    now = now + 61
+    assert(ns.ChatFade.HoldFor("го", now) == ns.ChatFade.REVEAL, "the clock caught up within a minute")
+end
+ns.db.fadeGuild = false
+print("held while read ok")
 -- the group's lines (party, raid, raid warning, instance chat) too - on by default
 assert(ns.DEFAULTS.fadeGroup == true, "the group's lines show the window by default")
 for event, setting in pairs(ns.ChatFade.ALWAYS_SHOW) do
