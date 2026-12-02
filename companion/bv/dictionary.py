@@ -30,6 +30,10 @@ LUA_COMMENT = re.compile(r"--\[(=*)\[.*?\]\1\]|--[^\n]*|(\[(=*)\[.*?\]\3\])", re
 RENAMED_ENTRY = re.compile(r"\[\s*\[\[(.*?)\]\]\s*\]\s*=\s*(\[\[.*?\]\]|\{(?:\s*\[\[.*?\]\]\s*,?)*\s*\})", re.S)
 LONG_STRING = re.compile(r"\[\[(.*?)\]\]", re.S)
 WORD = re.compile(r"[^\W_]+")
+# a key that is a Russian name with an apostrophe («ун'горо», «зул'фаррак*»): it takes the name typed run together too -
+# Latin ones do not («we're» would take «were»)
+JOINED = re.compile(r"[^\W_]+(?:['’][^\W_]+)+")
+CYRILLIC_KEY = re.compile(r"[а-яё]", re.IGNORECASE)
 # a word joined to the one before or after it by an apostrophe: one word ("Лок'тар огар!" is no "лок")
 APOSTROPHE_BEFORE = re.compile(r"[^\W_]['’]$")
 APOSTROPHE_AFTER = re.compile(r"['’][^\W_]")
@@ -365,6 +369,7 @@ class Dictionary:
         lines = merged(default, self.user, renamed)
         self.rules = parse("\n".join(line for line in lines if line.startswith("~")), self.log)
         self.exact, self.stems, self.phrases = {}, [], {}
+        implied = []                                  # (word, star, value): JOINED keys' run-together spellings
         for line in lines:
             if line.startswith("~") or "=" not in line:
                 continue
@@ -379,6 +384,17 @@ class Dictionary:
                 self.stems.append((words[0], value))
             else:
                 self.phrases.setdefault(words[0], []).append((words, star, value))
+                if JOINED.fullmatch(key[:-1] if star else key) and CYRILLIC_KEY.search(key):
+                    implied.append(("".join(words), star, value))        # «унгоро», «зулфаррака»: players type them so
+        for word, star, value in implied:
+            # weaker than an entry of its own that takes the word, before or after it, an exact one or a stem (a
+            # player's «зулфаррак*», «унгор*»)
+            if word in self.exact or any(word.startswith(stem) for stem, _ in self.stems):
+                continue
+            if star:
+                self.stems.append((word, value))
+            else:
+                self.exact[word] = value
         for group in self.phrases.values():
             group.sort(key=lambda e: -len(e[0]))
         self.stems.sort(key=lambda e: -len(e[0]))

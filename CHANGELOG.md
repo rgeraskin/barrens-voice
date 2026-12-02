@@ -38,6 +38,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+
+- A dictionary key with an apostrophe takes the name typed run together
+
+  «ун'горо» takes «унгоро» too, a stem «зул'фаррак*» «зулфаррака»: players type the names so. It took «ун горо» and «Ун’Горо» already. An entry of its own that takes the word - exact or a stem («зулфаррак*», «унгор*») - wins; Russian keys only («we're» would take «were»).
+
 - Stresses: RUAccent reads a line in lower case
 
   RUAccent looks a homograph up in its table as written, and the table is in lower case: a word with a capital missed its context model and got one default stress («Прид+ержите моё пиво», «Посл+е пары банов», «Аллея Чест+и», «Песни В+ойны», «Кат+я»). Now it reads as the same word typed in lower case. On 2125 chat lines from the log, 14 words came out better and 4 worse; of those, «Степи» (the zone, so a real steppe too: «в широкой степи») and «Леса Ночной Песни» are now in the dictionary, with the other names from the game's tables RUAccent misreads in lower case («Глуб+ины Чёрной горы», «Келебрас Пр+оклятый», «Остров+а Эха», «Пол+я Великанов», «Пл+ети»), and «БРД» got its «Глуб+ины». The marks go back onto the text as written, so the speech gets the same letters.
@@ -70,6 +75,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
   «Огри», «Оргри» (Orgrimmar) as «+Огри», «+Оргри», «Андер» (the Undercity) as «+Андер» in its forms, not declined: RUAccent said «огр+и», «анд+ер».
 
+  «Ун'Горо» as «Ун'Г+оро» (uhn-GOH-roh, warcraft.wiki.gg), typed with an apostrophe, a space, a dash or as one word, not declined: RUAccent left it unstressed.
+
+  «Зул'Фаррак» typed in full in its forms («из Зул'Фаррака») and run together («зулфаррак»), «ЗФ» and «ZF» as «Зул'Фарр+ак», the stress at the end as in «Зул'Гур+уб» and «Ан'Кир+адж», as the player says: «ЗФ» was «Зул'Ф+аррак», after the English.
+
   Names stressed as the player says them, in every form: «Ар+ати», «Тан+арис», «Лордер+он», «Дрен+ор», «+Артас», «Сульф+урас», «Дарн+ас», «Терам+ор», «таур+ен», «м+урлок» (RUAccent: «+Арати», «Танар+иса», «Л+ордерон», «Др+еноре», «Арт+аса», «Сульфур+аса», «Д+арнас», «Тер+амора», the last two unstressed). Entries whose reading holds one get it too («АБ» «Низина Ар+ати», «goa» «дар +Артаса»): a replacement is not read by the dictionary again.
 
   «Мулгор» as «М+улгор» in its forms, the stress the player says: RUAccent said «Мулг+ор», and nothing in its other forms.
@@ -81,6 +90,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   A Roman number II to IV or VI to VIII after a Russian word - a rank in an enchant's or an item's name («ловкость IV») - as a word («чет+ыре»): F5 read the Latin letters. In capitals only; «I» stays (it is the English «I» too), and «V» (a key: «жми V»).
 
 ### Fixed
+
+- A name with an apostrophe gets one stress
+
+  RUAccent stressed each part of «Мок'раша», «Вол'джин», «Ан'Кираж» («М+ок'р+аша»): now only its last mark stays - Warcraft's names mostly stress the part after the apostrophe (Zul'FARrak, Un'GOro, Vol'JIN). A single mark stays where it is, in the first part too («Др+ек'Тар»); a stress from the dictionary stays as it is. A part RUAccent wrote with «ё» («т+ёр'тал+ас» for «Тер'Талас») no longer costs the name its marks: words are matched with «ё» as «е».
+
+- An apostrophe typed as «’» or «`» is the same sign as «'»
+
+  RUAccent stressed no part of «Мок`раша» or «Мок’раша», and a dictionary key did not take «Лок`тар»: inside a word each such sign is «'» now, before the dictionary.
+
+- A number glued to a Russian word is read as a word of its own
+
+  «Чары300» was «Чарытрёхсотое», «Инч300» «Инчтриста»: now «Чары триста», a cardinal on its own («Чары300 оружие» is not «трёхсотое оружие»). After a preposition typed in small letters («до60», «от60») the number agrees as if typed apart («до шестидесяти»). A word that starts with a number («2х2», «5т1») stays as typed.
+
+- Words joined by «/», «|» or «\» are read as two, with a pause
+
+  «Оргри/Подгород», «наручи/чары», «Откровение||огненное оружие» (an enchanter's list in trade) were one word to RUAccent, and neither was stressed. With a letter on at least one side («3дд/1хил» too) such a sign is a comma now; between numbers («2/3») it stays, and a slash with a space before it only («пиши /w Вася», a slash command) too. «т/к», «б/у», «ч/з», «к/д» are dictionary entries: «так как», «бэ-+у», «через», «кулд+аун».
 
 - A Latin name gets as much time as a Cyrillic one
 

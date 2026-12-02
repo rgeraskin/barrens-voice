@@ -22,6 +22,30 @@ class Text(unittest.TestCase):
         self.assertEqual(plain("LFM [[25] Свиток с рунами (3513)]"), "LFM Свиток с рунами")
         self.assertEqual(plain("[Свиток (3513)] и (через 5 мин)"), "Свиток и (через 5 мин)")
 
+    def test_words_glued_by_a_slash_or_a_pipe_are_two(self):
+        # RUAccent took «оргри/подгород», «наручи|чары» for one word and stressed neither (the logs, 30.11)
+        from bv.text import plain
+        self.assertEqual(plain("+Огри/П+одгород"), "+Огри, П+одгород")
+        self.assertEqual(plain("Откровение||огненное оружие||Чарки на шею"), "Откровение, огненное оружие, Чарки на шею")
+        self.assertEqual(plain("сила\\лов"), "сила, лов")
+        self.assertEqual(plain("45 серебра / Open Portal"), "45 серебра, Open Portal")
+        self.assertEqual(plain("и/или"), "и, или")
+        self.assertEqual(plain("2/3 рейда"), "2/3 рейда")                            # a number's slash stays
+        self.assertEqual(plain("3дд/1хил"), "3дд, 1хил")                              # a letter on one side is enough
+        self.assertEqual(plain("2/дд"), "2, дд")
+        self.assertEqual(plain("наручи/+Оргри"), "наручи, +Оргри")                    # a stressed vowel after it
+        self.assertEqual(plain("пиши /w Вася"), "пиши /w Вася")                        # a slash command, not two words
+
+    def test_a_name_with_an_apostrophe_gets_one_stress(self):
+        # RUAccent stressed each part («М+ок'р+аша», «В+ол'дж+ин»); Warcraft's names stress the part after the apostrophe
+        self.assertEqual(merge_marks("это Мок'раша", "+это м+ок'р+аша"), "+это Мок'р+аша")
+        self.assertEqual(merge_marks("Чол'арук идёт", "чол'ар+ук идёт"), "Чол'ар+ук идёт")       # one already: as it is
+        self.assertEqual(merge_marks("в Зул'Фарр+ак", "в з+ул'ф+аррак"), "в Зул'Фарр+ак")       # the dictionary's, whole
+        self.assertEqual(merge_marks("Др+ек'Тар", "др+ек'тар"), "Др+ек'Тар")
+        self.assertEqual(merge_marks("Дрек'Тар идёт", "др+ек'тар идёт"), "Др+ек'Тар идёт")     # one mark stays where it is
+        # «ё» RUAccent put in a part: the name matched still (it lost all its marks)
+        self.assertEqual(merge_marks("Тер'Талас", "т+ёр'тал+ас"), "Тер'Тал+ас")
+
     def test_dictionary_marks_win(self):
         original = "Нужен дам+агер в Мёртвые копи"
         accented = "Н+ужен дамаг+ер в М+ёртвые к+опи"   # RUAccent's guess for the slang word
@@ -338,6 +362,39 @@ class DictionaryInCompanion(unittest.TestCase):
         d.refresh()
         return d
 
+    def test_a_name_with_an_apostrophe_typed_run_together(self):
+        # a key «ун'горо» takes «унгоро» too, a stem «зул'фаррак*» «зулфаррака»: players type the names so
+        d = self.book()
+        self.assertEqual(d.apply_words("в унгоро"), "в \x02\x06Ун'Г+оро\x03")
+        self.assertEqual(d.apply_words("из зулфаррака"), "из Зул'Фарр+ака")
+        self.assertEqual(d.apply_words("из Зул'Фаррака"), "из Зул'Фарр+ака")
+        self.assertEqual(d.apply_words("в ун горо"), "в \x02\x06Ун'Г+оро\x03")
+        # an entry of its own for the run-together spelling wins
+        d.receive({"id": "p1", "part": "1", "of": "1"}, "унгоро=Унг+оро")
+        self.assertEqual(d.apply_words("в унгоро"), "в \x02Унг+оро\x03")
+        # ... a stem of its own too, over the implied stem and over the implied exact word
+        d.receive({"id": "p2", "part": "1", "of": "1"}, "зулфаррак*=Зулфарр+ак*\nунгор*=Унг+ор*")
+        self.assertEqual(d.apply_words("из зулфаррака"), "из Зулфарр+ака")
+        self.assertEqual(d.apply_words("в унгоро"), "в Унг+оро")
+        self.assertEqual(d.apply_words("из Зул'Фаррака"), "из Зул'Фарр+ака")              # the name as written: the default's
+        # a key written with «’» takes the run-together word too; a phrase without an apostrophe does not, nor a Latin key
+        d.receive({"id": "p3", "part": "1", "of": "1"}, "кел’тас=Кел'Т+ас\nwe're=мы\nмертвые копи=Мёртвые к+опи")
+        self.assertEqual(d.apply_words("из келтас"), "из \x02Кел'Т+ас\x03")
+        self.assertEqual(d.apply_words("we were"), "we were")
+        self.assertEqual(d.apply_words("мертвыекопи"), "мертвыекопи")
+
+    def test_an_own_entry_before_the_apostrophe_key_wins(self):
+        # the run-together word's own entry standing before the key with an apostrophe in the file
+        import tempfile
+        import shutil
+        with tempfile.TemporaryDirectory() as d:
+            addon = Path(d) / "BarrensVoice"
+            shutil.copytree(self.ADDON, addon)
+            lua = addon / "Dictionary.lua"
+            text = lua.read_text(encoding="utf-8")
+            lua.write_text(text.replace("D.DEFAULT = [[\n", "D.DEFAULT = [[\nунгоро=Унг+оро\n", 1), encoding="utf-8")
+            self.assertEqual(self.book(addon).apply_words("в унгоро"), "в \x02Унг+оро\x03")
+
     def test_a_phrase_s_ending_in_lower_case(self):
         # a player's «*» phrase takes the ending as typed - in lower case, as the replacement is
         d = self.book()
@@ -542,11 +599,29 @@ class Pipeline(unittest.TestCase):
             # a rank in an enchant's or an item's name: F5 read the Latin letters
             "Чары для обуви: ловкость IV": "Чары для обуви: ловкость чет+ыре", "Свиток силы III": "Свиток силы три",
             "это I": "это I",
+            # Ун'Горо: «uhn-GOH-roh» (warcraft.wiki.gg); the key with an apostrophe takes «Ун’Горо», «ун горо» and «унгоро»
+            "квесты в унгоро": "квесты в Ун'Г+оро", "Кратер Ун'Горо": "Кратер Ун'Г+оро", "из Ун’Горо": "из Ун'Г+оро",
+            "в ун горо": "в Ун'Г+оро", "в ун-горо": "в Ун'Г+оро",
+            # an apostrophe typed as "`" or "’" is one sign: RUAccent stressed no part of «Мок`раша»
+            "это Мок`раша": "это Мок'раша", "из Зул’Фаррака": "из Зул'Фарр+ака", "из зулфаррака": "из Зул'Фарр+ака",
+            "Мок‘раша": "Мок'раша", "Мок´раша": "Мок'раша", "Мокʼраша": "Мок'раша",
+            "‘привет’ и `код`": "‘привет’ и `код`",                       # a quote at a word's edge is no apostrophe
+            # a number glued to a word: a cardinal on its own, not agreeing with the word after it; after a preposition
+            # typed small it agrees as typed apart
+            "Чары300": "Чары триста", "Чары300 оружие": "Чары триста оружие", "Инч300 место": "Инч триста место",
+            "до60": "до шестидесяти", "от60": "от шестидесяти",
+            # «/» between words: two words, the dictionary's stress on the second kept
+            "наручи/оргри": "наручи, +Оргри", "3дд/1хил": "три дам+агера, один х+ил",
+            "т/к занят": "так как занят", "б/у меч": "бэ-+у меч", "ч/з час": "через час", "я б у него": "я б у него",
             # Roman numbers: in capitals, after a Russian word, not «V» (a key)
             "ловкость VI": "ловкость шесть", "ловкость VII": "ловкость семь", "ловкость VIII": "ловкость в+осемь",
             "ловкость iv": "ловкость iv", "Diablo IV": "Diablo IV", "жми V": "жми V", "ловкость V": "ловкость V",
             # Огри, Андер as written after a preposition («=!»), in their forms
             "для огри": "для +Огри", "для андер": "для +Андер", "к андеру": "к +Андеру", "с андером": "с +Андером",
+            # round 68: a capital preposition at a line's start agrees, an abbreviation in capitals does not; ten digits stay
+            "До60 качаюсь": "До шестидесяти кач+аюсь", "ОТ2 нужен": "от два нужен", "Чары1234567890": "Чары 1234567890",
+            # «к/д», «ч/з» before a number in seconds: seconds, as «кд 5с» (the seconds rules do not see a marked replacement)
+            "к/д 5с": "кулд+аун пять секунд", "ч/з 5с": "через пять секунд", "к/д 5 мин": "кулд+аун пять мин",
             "о ружье": "о ружье", "ружье": "ружьё",                      # ... and a replacement's «ё» that a case drops stays dropped
             "почем стак?": "почём стак?", "Почем?": "Почём?",            # «ё» from yo_safe.txt, the capital kept
             # names stressed as the player says them, in every form; an entry's reading with one inside too («АБ»)
@@ -647,8 +722,14 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(self.say("идём в ОП", declension=False), "идём в Огненная пр+опасть")
 
     def test_a_word_with_an_apostrophe_is_one_word(self):
-        self.check({"Лок'тар огар!": "Лок'тар огар!", "За Орду! Лок’тар!": "За Орду! Лок’тар!",
+        # «лок» (чернокнижник) is no part of «Лок'тар»; "’" becomes "'", the one apostrophe RUAccent and the keys know
+        self.check({"Лок'тар огар!": "Лок'тар огар!", "За Орду! Лок’тар!": "За Орду! Лок'тар!", "Лок`тар": "Лок'тар",
                     "'лок', привет": "'чернокнижник', привет", "идём в ЗГ": "идём в Зул'Гур+уб"})
+
+    def test_a_number_glued_to_a_stressed_word(self):
+        from bv.text import plain
+        self.assertEqual(plain("п+ати5"), "п+ати пять")                       # a stress mark inside the word: still one
+        self.assertEqual(plain("x2 и 2х2"), "x2 и 2х2")                          # Latin, and a number first: as typed
 
     def test_hyphenated_words_after_a_number(self):
         # the default's «рл» entries agree with the count: «два эр-эла», not «второй эр-эла»
@@ -954,11 +1035,11 @@ class Pipeline(unittest.TestCase):
         # an armour set's tier: «тэ один», not «тодин»; a word on its own only
         # spelt in the rule: a digit left would agree with the next word («т2 сет» - «тэ второй сет»)
         self.check({"т1": "тэ один", "нужен т1 сет": "нужен тэ один сет", "т2 и т3": "тэ два и тэ три",
-                    "Т1": "тэ один", "t1": "тэ один", "т10": "тэ десять", "5т1": "пять тодин", "кт1": "ктодин",
+                    "Т1": "тэ один", "t1": "тэ один", "т10": "тэ десять", "5т1": "пять тодин", "кт1": "кт один",
                     "т2 сет": "тэ два сет", "т3 сет": "тэ три сет", "т2 шапка": "тэ два шапка",
                     "т2 перчатки": "тэ два перчатки", "т2 ноги": "тэ два ноги", "т1 шапка": "тэ один шапка",
                     "т1 вещи": "тэ один вещи", "т7 сет": "тэ семь сет", "в т2": "в тэ два",
-                    "т100": "тсто", "т1сет": "тодин сет", "lf t2": "ищу тэ два", "т0": "тэ ноль", "т4": "тэ четыре",
+                    "т100": "т сто", "т1сет": "т один сет", "lf t2": "ищу тэ два", "т0": "тэ ноль", "т4": "тэ четыре",
                     "т5": "тэ пять", "т6": "тэ шесть", "т8": "тэ восемь", "т9": "тэ девять", "т11": "тэ одиннадцать",
                     "т21 сет": "тэ двадцать один сет", "т12": "тэ двенадцать", "т13": "тэ тринадцать",
                     "т14": "тэ четырнадцать", "т15": "тэ пятнадцать", "т16": "тэ шестнадцать", "т17": "тэ семнадцать",

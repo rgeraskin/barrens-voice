@@ -95,11 +95,12 @@ def speech_text(text: str, dictionary, inflector, declension: bool, restore_yo=l
     """A chat line's text (without the name) as it goes to an engine, which then says its numbers
     as words and stresses it: markup gone, disguised words unmasked ("xyйня", "п0шел", "бл*ть"),
     the dictionary's words, then its regexes (whose own patterns want plain text), each replacement
-    declined after its preposition when `declension` is on; then `text.plain` and «ё» (`restore_yo`)."""
+    declined after its preposition when `declension` is on; then `text.plain` and «ё» (`restore_yo`). An apostrophe
+    inside a word is one sign ("'", `text.APOSTROPHE`) after the markup and unmask, before the dictionary."""
     from .morph import strip_marks
-    from .text import plain
+    from .text import APOSTROPHE, plain
     from .unmask import unmask
-    text = unmask(MARKUP.sub("", text))
+    text = APOSTROPHE.sub("'", unmask(MARKUP.sub("", text)))
     text = dictionary.apply_words(text)
     text = inflector.apply(text) if declension else strip_marks(text)
     text = dictionary.apply(text, mark=True)     # marked either way: a mark keeps a replacement from the next regexes

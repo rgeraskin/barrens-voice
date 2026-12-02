@@ -9,6 +9,11 @@ from pathlib import Path
 
 STRESS = re.compile(r"\+([аеёиоуыэюяАЕЁИОУЫЭЮЯ])")
 WORD = re.compile(r"[\w+]+")
+# a word as merge_marks takes it: a name with an apostrophe («Мок'раша», «Зул'Фаррак») is one
+NAME_WORD = re.compile(r"[\w+]+(?:'[\w+]+)*")
+# an apostrophe inside a word typed as "’", "‘", "`", "´" or "ʼ" («Мок`раша», «Зул’Фаррак»): RUAccent stressed no part of
+# such a word, and the dictionary's keys are written with "'"
+APOSTROPHE = re.compile(r"(?<=[^\W\d_])[’‘`´ʼ](?=[^\W\d_])")
 CYRILLIC = re.compile(r"[а-яёА-ЯЁ]")
 NUMBER = re.compile(r"\d+")
 
@@ -26,16 +31,19 @@ def apply_stress(text: str, mode: str) -> str:
 def merge_marks(original: str, accented: str) -> str:
     """`original` with the stress marks RUAccent put in `accented` (its output for `original`
     without the "+"), word by word; the words that already had a "+" in `original` keep theirs
-    (the dictionary's marks win). The words are matched by their letters, like a diff, so a
-    different split ("RU/UA", "<MIR>", a hyphen) loses the marks of those words only - it used to
-    lose the whole line's, and F5 then guessed every stress ("игр+оков"). The text itself comes
-    from `original`: RUAccent's spacing changes (it glued "с[") never reach the speech."""
+    (the dictionary's marks win). A name with an apostrophe is one word (NAME_WORD) and gets one stress: when
+    RUAccent marked several parts («М+ок'р+аша», «В+ол'дж+ин», «+Ан'Кир+аж») its last mark stays - Warcraft's
+    names mostly stress the part after the apostrophe (Zul'FARrak, Un'GOro, Vol'JIN); one mark stays where it
+    is, the first part too («Др+ек'Тар»). The words are matched by their letters, «ё» as «е» (RUAccent may put
+    «ё» in a part: «т+ёр'тал+ас»), like a diff, so a different split ("<MIR>", a hyphen) loses the marks of
+    those words only - it used to lose the whole line's, and F5 then guessed every stress ("игр+оков"). The
+    text itself comes from `original`: RUAccent's spacing changes (it glued "с[") never reach the speech."""
     import difflib
 
-    words = list(WORD.finditer(original))
-    marked = WORD.findall(accented)
-    plain = [w.group().replace("+", "").lower() for w in words]
-    heard = [w.replace("+", "").lower() for w in marked]
+    words = list(NAME_WORD.finditer(original))
+    marked = NAME_WORD.findall(accented)
+    plain = [w.group().replace("+", "").lower().replace("ё", "е") for w in words]
+    heard = [w.replace("+", "").lower().replace("ё", "е") for w in marked]   # «т+ёр'тал+ас» for «Тер'Талас»
     out, last = [], 0
     matcher = difflib.SequenceMatcher(None, plain, heard, autojunk=False)
     pairs = {i: j for a, b, n in matcher.get_matching_blocks() for i, j in zip(range(a, a + n), range(b, b + n))}
@@ -44,6 +52,9 @@ def merge_marks(original: str, accented: str) -> str:
         word = w.group()
         if "+" not in word and i in pairs:
             word = _with_marks(word, marked[pairs[i]])
+            if "'" in word and word.count("+") > 1:
+                at = word.rindex("+")
+                word = word[:at].replace("+", "") + word[at:]
         out.append(word)
         last = w.end()
     out.append(original[last:])
@@ -111,6 +122,34 @@ def _capitals(match) -> str:
     return spell(word)
 
 
+# "/", "|", "\" with a letter on at least one side ("Оргри/Подгород", "сила||ловкость", "СИЛА\ЛОВ", "3дд/1хил"): a pause.
+# RUAccent took the words they glue for one and stressed neither. Spaces on both sides or on none: "пиши /w Вася" is a
+# slash command, not two words; a number's "1/2" stays
+_SIGN = r"(?:\s+[/|\\]+\s+|[/|\\]+)"
+SEPARATOR = re.compile(rf"(?<=[^\W\d_]){_SIGN}(?=\+?[^\W_])|(?<=[^\W_]){_SIGN}(?=\+?[^\W\d_])")
+# a number glued to a Russian word ("Чары300", "Инч300"): a word of its own, not «Чарытрёхсотое»; a word that starts
+# with a number ("2х2", "5т1") stays one
+GLUED_NUMBER = re.compile(r"(?<![\w+])(\+?[а-яёА-ЯЁ](?:\+?[а-яёА-ЯЁ])*)(\d+)")
+
+def _unglued(m) -> str:
+    """A GLUED_NUMBER match apart. After a preposition («до60», «от60», «До60» at a line's start) a space: the number
+    then agrees as if typed apart («до шестидесяти»). After any other word the number is spelt here, a cardinal on its own -
+    left to numbers_to_words it agreed with the word after it («Чары300 оружие» was «Чары трёхсотое оружие»); «ОТ2» is
+    the off-tank, not «от». A number going on («Чары3.5») or a word glued after it («Инч300ед») just gets the space."""
+    word, number = m.group(1), m.group(2)
+    rest = m.string[m.end():m.end() + 2]
+    plain_word = word.replace("+", "")
+    # a preposition at a line's start has its capital («До60 качаюсь»); two capitals or more are an abbreviation
+    preposition = plain_word.lower() in GOVERNS and not (len(plain_word) > 1 and plain_word.isupper())
+    if preposition or re.match(r"[.,:]\d|[^\W\d_]", rest) or len(number) >= 10:
+        return f"{word} {number}"
+    try:
+        from num2words import num2words
+    except ImportError:
+        return f"{word} {number}"
+    return f"{word} {num2words(int(number), lang='ru')}"
+
+
 # ":handshake:" (Discord's): not read out; ":+1:" comes from the addon as ": плюс 1:"
 EMOJI_CODE = re.compile(r"(?<![\w:]):(?:[a-z][a-z0-9_+-]*|\s*плюс\s*1\s*|-1):(?![\w:])")
 
@@ -121,8 +160,10 @@ def plain(text: str) -> str:
     over become spaces - they also glued the word before them to the next ("с[Разыскивается"); a word in capitals of 4
     letters or more is lowered, or RUAccent stresses it as an abbreviation ("РАЗ+ЫСКИВАЕТСЯ"); an
     abbreviation the dictionary did not expand is spelt when it cannot be said as syllables ("ППС" -
-    "пэ-пэ-+эс", "США"), see `_capitals`."""
+    "пэ-пэ-+эс", "США"), see `_capitals`; "/", "|" or "\\" between words is a comma (SEPARATOR), a number glued to a
+    Russian word gets a space (GLUED_NUMBER)."""
     text = EMOJI_CODE.sub(" ", BRACKETS.sub(" ", LEVEL_TAG.sub(" ", QUEST_ID.sub("", text))))
+    text = GLUED_NUMBER.sub(_unglued, SEPARATOR.sub(", ", text))
     text = SHOUTED.sub(lambda m: m.group().lower(), CAPITALS.sub(_capitals, text))
     return re.sub(r"\s+([,.!?:;…])", r"\1", re.sub(r"\s{2,}", " ", text)).strip()
 
