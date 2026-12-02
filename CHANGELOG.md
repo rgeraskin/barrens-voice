@@ -170,6 +170,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
   With every playback device in Windows off the launcher's yellow line said PortAudio's «звук не играет: Error querying device -1». Now «нет звукового устройства (все выходы Windows отключены?)»; a device not found or busy has its own words, another error «звуковое устройство не открылось». PortAudio's text is a detail under it, in the log and the «Журнал» window.
 
+- The installer says why a step failed in the player's words, and the program's lines without their time
+
+  Without the network the installer's window said «Не получилось: RuntimeError: uv sync завершился с кодом 2», or on a first install, while uv itself fetched Python, uv's last line («cause: …»). Now a sentence alone: «Python и библиотеки не скачались — проверь интернет.» when uv's output says the network failed, «…не поставились: на диске не хватило места.» for a full disk, «…не поставились.» else; the same for the models («Модели голосов не скачались — проверь интернет.», the network known by the error's kind too). The technical reason stays in Setup's log. Above the progress bar the models step's lines no longer show the log's time and level («12:00:01 INFO  модели: …»), and a failed step's traceback no longer replaces the last line there.
+
 ## [0.5.0] - 2026-11-23
 
 ### Added

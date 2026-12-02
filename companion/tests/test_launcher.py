@@ -134,6 +134,7 @@ class Games(unittest.TestCase):
                 self.assertEqual(main.setup_addon(config, ["bv", "--find-games"]), 1)
         iss = (Path(__file__).resolve().parents[2] / "installer" / "BarrensVoice.iss").read_text(encoding="utf-8")
         self.assertIn("-m bv --find-games", iss)                                    # what the page runs
+        self.assertIn("Why := StepError", iss)                      # a step's BV_ERROR sentence alone in its window
         self.assertIn("-m bv --install-addon", iss)
         # «Аддон не поставился»: the game's name and the launcher's link, no folder the player would have to find
         self.assertIn("Failed := Failed + #13#10 + GameNames[I];", iss)
@@ -859,6 +860,153 @@ class Install(unittest.TestCase):
             z.writestr("companion/BarrensVoice.pyw", "")
             z.writestr("companion/bv/__init__.py", "")
         return archive
+
+    def test_a_failed_step_is_said_in_the_players_words(self):
+        # the installer showed the step's last line, «RuntimeError: uv sync завершился с кодом 2» (beta 5 offline): now
+        # a BV_ERROR line - «проверь интернет» only when uv's output says the network failed, a full disk its own - the
+        # technical reason in the log and the exception. uv 0.13.7's real output (the review ran it)
+        import io
+        import types
+        from contextlib import redirect_stdout
+        from unittest import mock
+        from bv import install
+
+        def uv(*lines, code=2):
+            return lambda *a, **k: types.SimpleNamespace(stdout=iter(lines), wait=lambda: code, returncode=code)
+        offline = ("error: Request failed after 3 retries in 5.1s\n",
+                   "  cause: Failed to download `https://files.pythonhosted.org/packages/docopt-0.6.2.tar.gz`\n",
+                   "  cause: error sending request for url (https://files.pythonhosted.org/packages/docopt-0.6.2.tar.gz)\n",
+                   "  cause: client error (Connect)\n", "  cause: dns error\n", "  cause: error resolving DNS\n")
+        disk = ("error: Failed to download `numpy==2.5.5`\n", "  cause: Failed to extract archive: numpy-2.5.5.whl\n",
+                "  cause: I/O operation failed during extraction\n",
+                "  cause: failed to write to file `C:\\BV\\cache\\uv\\numpy`: No space left on device (os error 28)\n")
+        broken = ("error: Failed to download `pyyaml==6.0.3`\n", "  cause: Failed to extract archive: pyyaml.whl\n",
+                  "  cause: invalid zip archive\n")                  # «Failed to download» alone: not the network
+        timeout = ("error: Failed to write to the distribution cache\n", "  cause: Failed to download distribution due "
+                   "to network timeout. Try increasing UV_HTTP_TIMEOUT (current value: 30s).\n")
+        capitals = ("error: Failed to install `torch`\n", "  cause: No Space Left On Device\n")      # words, any case
+        windows = ("error: Failed to install `torch`\n", "  cause: failed to write to file `C:\\BV\\x`: (os error 112)\n")
+        both = offline + ("  cause: No space left on device (os error 28)\n",)              # the disk said first
+        for lines, said in ((offline, "Python и библиотеки не скачались — проверь интернет."),
+                            (timeout, "Python и библиотеки не скачались — проверь интернет."),
+                            (disk, "Python и библиотеки не поставились: на диске не хватило места."),
+                            (capitals, "Python и библиотеки не поставились: на диске не хватило места."),
+                            (windows, "Python и библиотеки не поставились: на диске не хватило места."),   # the number
+                            (both, "Python и библиотеки не поставились: на диске не хватило места."),
+                            (broken, "Python и библиотеки не поставились.")):
+            logged = []
+            with mock.patch("bv.install.subprocess.Popen", uv(*lines)), self.assertRaises(install.StepFailed) as failed:
+                install.build(Path("root"), Path("root/app/0.6.0"), "cuda", Path("uv.exe"), log=logged.append)
+            self.assertEqual(str(failed.exception), "uv sync завершился с кодом 2")
+            self.assertEqual(failed.exception.said, said)
+            self.assertEqual(len(logged), 1 + len(lines), logged)                       # the command and uv's lines
+        self.assertTrue(install.network_trouble("Error Sending Request for url"))       # in any case
+        for error, said in ((install.StepFailed("uv sync завершился с кодом 2", "Python и библиотеки не поставились."),
+                             "Python и библиотеки не поставились."), (OSError("архив повреждён"), "Программа не поставилась.")):
+            out = io.StringIO()
+            with mock.patch.object(sys, "argv", ["install.py", "--root", "r", "--archive", "a.zip", "--runtime", "cuda"]), \
+                    mock.patch("bv.install.install", side_effect=error), redirect_stdout(out), \
+                    self.assertRaises(type(error)):
+                install.main()
+            self.assertEqual(out.getvalue(), install.ERROR + said + "\n")
+
+    def test_the_installer_reads_its_steps_lines(self):
+        # installer/BarrensVoice.iss, held to install.py and bv's log: the BV_ERROR line by install.ERROR, said alone in
+        # the window; a first install's offline uv (no install.py yet) by words install.NETWORK has too, with install's
+        # sentence; above the progress bar a log line without its time and level, and nothing after a BV_ERROR line
+        import io
+        import re
+        from contextlib import redirect_stdout
+        from unittest import mock
+        from bv import __main__ as main, install
+        iss = (Path(__file__).resolve().parents[2] / "installer" / "BarrensVoice.iss").read_text(encoding="utf-8")
+        self.assertIn(f"Pos('{install.ERROR}', S) = 1", iss)
+        self.assertIn(f"StepError := Copy(S, {len(install.ERROR) + 1}, Length(S))", iss)
+        step = iss[iss.index("function RunStep("):iss.index("end;", iss.index("until Result"))]
+        self.assertLess(step.index("StepError := '';"), step.index("ExecAndLogOutput"))       # each attempt afresh
+        self.assertIn("    if StepError <> '' then\n      Why := StepError", step)
+        self.assertIn("    else if StepOffline and (Offline <> '') then\n      Why := Offline", step)
+        self.assertLess(step.index("Why := StepError"), step.index("Why := Offline"))      # a full disk not «интернет»
+        self.assertLess(step.index("StepOffline := False;"), step.index("ExecAndLogOutput"))
+        self.assertIn("SuppressibleMsgBox(Why + ", step)
+        self.assertIn("    if NetworkTrouble(S) then\n      StepOffline := True;", iss)
+        self.assertIn("  L := Lowercase(S);", iss)
+        self.assertEqual(iss.count("RunStep(Name, NoLibraries, "), 2)                       # CUDA, then DirectML
+        models = iss.split("RunStep('Скачиваю модели голосов (около 3 ГБ)…',")[1].split("'")[1]
+        self.assertEqual(models, main.models_failed(ConnectionError("no route")))
+        self.assertIn("if (StepError = '') and (Plain(S) <> '') then", iss)
+        self.assertIn("LastLine := Plain(S);", iss)
+        words = re.findall(r"Pos\('([^']+)', L\)", iss[iss.index("function NetworkTrouble"):iss.index("procedure StepOutput")])
+        self.assertTrue(words and all(w in install.NETWORK for w in words), words)
+        self.assertIn("NoLibraries = 'Python и библиотеки не скачались — проверь интернет.'", iss)
+        self.assertEqual(install.StepFailed("", "Python и библиотеки не скачались — проверь интернет.").said,
+                         iss.split("NoLibraries = '")[1].split("'")[0])
+        # Plain(): it cuts the first 15 signs when the 3rd and 6th are «:» and the 9th and 15th spaces (Pascal from 1)
+        self.assertIn("(S[3] = ':') and (S[6] = ':') and (S[9] = ' ') and (S[15] = ' ')", iss)
+        self.assertIn("Result := Copy(S, 16, Length(S));", iss)
+        for message in ("модели: голоса рас (~0,8 ГБ) ...", "модели не скачались — докачаются при первом запуске",
+                        "    ConnectionError: dns", "[гильдия] Громмаш: привет"):
+            out = io.StringIO()
+            with mock.patch.object(main, "_write_log_file"), redirect_stdout(out):
+                main.log(message)
+            line = out.getvalue().rstrip("\n")
+            self.assertEqual((line[2], line[5], line[8], line[14]), (":", ":", " ", " "), line)
+            self.assertEqual(line[15:], message, line)
+
+    def test_the_models_step_says_why_in_the_players_words(self):
+        # bv --fetch-models in the installer: the network by the error's kind anywhere in its chain (a reset mid-download
+        # has Windows' Russian words) or by its words, a full disk its own sentence
+        import errno
+        import io
+        from contextlib import redirect_stdout
+        from unittest import mock
+        from bv import __main__ as main
+        from bv.install import ERROR
+        net, none = "Модели голосов не скачались — проверь интернет.", "Модели голосов не скачались."
+        try:
+            reset = RuntimeError("загрузка прервана")
+            raise reset from ConnectionResetError(10054, "Удалённый хост принудительно разорвал существующее подключение")
+        except RuntimeError as e:
+            chained = e
+        try:
+            try:
+                raise ConnectionAbortedError(10053, "Программа на вашем хост-компьютере разорвала подключение")
+            except ConnectionAbortedError:
+                raise RuntimeError("загрузка прервана")                        # a context, not a cause
+        except RuntimeError as e:
+            in_context = e
+        disk = "Модели голосов не скачались: на диске не хватило места."
+        by_number = OSError("Нет места")
+        by_number.errno = errno.ENOSPC                                         # its number only, no words
+        by_windows = OSError(5, "Нет места")
+        by_windows.winerror = 112                                              # Windows' number only
+        try:
+            raise ConnectionError("загрузка оборвалась") from OSError(errno.ENOSPC, "No space left on device")
+        except ConnectionError as e:
+            net_over_disk = e                                                  # the disk said first
+        cases = [(ConnectionError("Failed to resolve 'huggingface.co' ([Errno 8] getaddrinfo failed)"), net),
+                 (chained, net),                                               # only its cause says so
+                 (in_context, net),                                            # only its context says so
+                 (ValueError("An error happened, please check your connection and try again"), net),   # only words
+                 (RuntimeError("Недостаточно места на диске"), disk),           # its words only
+                 (by_number, disk), (by_windows, disk), (net_over_disk, disk),
+                 (ValueError("bad model file"), none)]
+        try:
+            import httpx
+            cases.append((httpx.ConnectError("[WinError 10061] Подключение не установлено, т.к. конечный компьютер "
+                                             "отверг запрос на подключение"), net))   # only its kind says so
+        except ImportError:
+            pass
+        for error, said in cases:
+            out = io.StringIO()
+            with mock.patch("bv.f5engine.model_dir", side_effect=error), \
+                    mock.patch.object(main, "log", lambda m: out.write(f"LOG {m}\n")), redirect_stdout(out):
+                self.assertEqual(main.fetch_models({}), 1)
+            said_lines = out.getvalue().splitlines()
+            # the BV_ERROR line before the log's: the log's lines after it keep off the installer's progress label
+            self.assertEqual([l for l in said_lines if not l.startswith("LOG ")], [ERROR + said], error)
+            self.assertEqual(said_lines[-3], ERROR + said, said_lines)
+            self.assertIn("LOG модели не скачались — докачаются при первом запуске", said_lines)    # the log as it was
 
     def test_install_switch_prune(self):
         from unittest import mock
@@ -2227,6 +2375,10 @@ class OldClients(unittest.TestCase):
     def test_0_6_0_beta1_client_updates_through_its_updater(self):
         # install.py checks the NVIDIA driver before the CUDA build (cuda_problem): a release still installs
         self.updater_client("v0_6_0b1", "0.6.0b1", release=None)
+
+    def test_0_6_0_beta6_client_updates_through_its_updater(self):
+        # install.py says a failed step in the player's words (ERROR, StepFailed): a release still installs
+        self.updater_client("v0_6_0b6", "0.6.0b6", release=None)
 
     def updater_client(self, client: str, current: str, release: str | None = f"v{WORKING}-beta.99"):
         import base64

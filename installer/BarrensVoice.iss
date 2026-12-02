@@ -128,9 +128,13 @@ end;
   again (what is downloaded stays in the cache). The program's step not done: no addon page, no launcher; the models'
   not done: the program downloads them at its first start. A «BV_NOTICE: » line (install.py: why DirectML on an
   NVIDIA card) is shown after the steps. }
+const
+  NoLibraries = 'Python и библиотеки не скачались — проверь интернет.';   { install.py's words for the same }
+
 var
   SetupFailed, DriverToUpdate: Boolean;
-  Notices, LastLine, OldDriver: String;
+  Notices, LastLine, OldDriver, StepError: String;
+  StepOffline: Boolean;
   LastCode: Integer;
 
 function SetEnvironmentVariable(Name, Value: String): Boolean;
@@ -141,6 +145,27 @@ begin
   Result := not SetupFailed;
 end;
 
+{ a line of the program's log as the player reads it: «12:00:01 INFO  модели: …» without its time and level
+  (bv's log: «HH:MM:SS», a space, the level padded to five, a space) }
+function Plain(const S: String): String;
+begin
+  Result := S;
+  if (Length(S) > 15) and (S[3] = ':') and (S[6] = ':') and (S[9] = ' ') and (S[15] = ' ') then
+    Result := Copy(S, 16, Length(S));
+  Result := Trim(Result);
+end;
+
+{ uv's words for a network that is not there (install.NETWORK has them too): on a first install uv downloads Python
+  itself before install.py runs, and no BV_ERROR line comes }
+function NetworkTrouble(const S: String): Boolean;
+var
+  L: String;
+begin
+  L := Lowercase(S);
+  Result := (Pos('request failed after', L) > 0) or (Pos('error sending request', L) > 0) or
+            (Pos('dns error', L) > 0) or (Pos('tcp connect error', L) > 0) or (Pos('failed to fetch', L) > 0);
+end;
+
 procedure StepOutput(const S: String; const Error, FirstLine: Boolean);
 begin
   Log(S);
@@ -148,17 +173,25 @@ begin
     Notices := Notices + Copy(S, 12, Length(S)) + #13#10#13#10
   else if Pos('BV_DRIVER: ', S) = 1 then
     OldDriver := Copy(S, 12, Length(S))
-  else if Trim(S) <> '' then
+  else if Pos('BV_ERROR: ', S) = 1 then
+    StepError := Copy(S, 11, Length(S))         { why, a sentence in the player's words: the window says it alone }
+  else
   begin
-    LastLine := Trim(S);
-    WizardForm.FilenameLabel.Caption := LastLine;
+    if NetworkTrouble(S) then
+      StepOffline := True;
+    if (StepError = '') and (Plain(S) <> '') then      { the traceback after BV_ERROR: the log's, not the label's }
+    begin
+      LastLine := Plain(S);
+      WizardForm.FilenameLabel.Caption := LastLine;
+    end;
   end;
 end;
 
-function RunStep(const Name, Filename, Params, Dir: String): Boolean;
+{ a step: `Offline` is what the window says when its output shows the network failed and no BV_ERROR line came }
+function RunStep(const Name, Offline, Filename, Params, Dir: String): Boolean;
 var
   ResultCode: Integer;
-  Before: String;
+  Before, Why: String;
 begin
   Before := Notices;
   repeat
@@ -167,6 +200,8 @@ begin
     WizardForm.StatusLabel.Caption := Name;
     WizardForm.FilenameLabel.Caption := '';
     LastLine := '';
+    StepError := '';
+    StepOffline := False;
     if ExecAndLogOutput(Filename, Params, Dir, SW_HIDE, ewWaitUntilTerminated, ResultCode, @StepOutput) then
       Result := ResultCode = 0
     else
@@ -175,10 +210,16 @@ begin
       LastLine := SysErrorMessage(ResultCode);
     end;
     LastCode := ResultCode;
+    if StepError <> '' then
+      Why := StepError                  { «Модели голосов не скачались — проверь интернет.» }
+    else if StepOffline and (Offline <> '') then
+      Why := Offline                    { uv could not download Python: install.py did not run }
+    else
+      Why := Name + #13#10#13#10 + 'Не получилось: ' + LastLine;
   { install.py's 3 with its BV_DRIVER line: the NVIDIA driver is too old for CUDA - asked about by the caller, not
     «again» (3 alone is also Windows' «path not found» for a program that did not start) }
   until Result or WizardSilent or ((LastCode = 3) and (OldDriver <> '')) or
-        (SuppressibleMsgBox(Name + #13#10#13#10 + 'Не получилось: ' + LastLine + #13#10#13#10 +
+        (SuppressibleMsgBox(Why + #13#10#13#10 +
                             'Повторить? Скачанное заново не скачивается.' + #13#10 + 'Журнал установки: ' +
                             ExpandConstant('{log}'), mbError, MB_RETRYCANCEL, IDCANCEL) <> IDRETRY);
 end;
@@ -190,7 +231,7 @@ begin
     Result := 'Barrens Voice не установлен: сначала обнови драйвер NVIDIA (страница драйверов открыта в браузере), ' +
               'потом запусти установщик ещё раз — скачанное возьмётся из кэша.'
   else
-    Result := 'Barrens Voice установлен не до конца: Python и библиотеки не скачались. Запусти установщик ещё раз — ' +
+    Result := 'Barrens Voice установлен не до конца: Python и библиотеки не поставились. Запусти установщик ещё раз — ' +
               'скачанное возьмётся из кэша.';
 end;
 
@@ -220,7 +261,7 @@ begin
   Name := 'Скачиваю Python и библиотеки (0,6–2,5 ГБ, несколько минут)…';
   Params := 'run --no-project --python 3.13 "' + App + '\setup\install.py" --root "' + App + '" --archive "' + App +
     '\setup\barrens-voice-{#AppVersion}.zip"';
-  SetupFailed := not RunStep(Name, App + '\uv.exe', Params, App);
+  SetupFailed := not RunStep(Name, NoLibraries, App + '\uv.exe', Params, App);
   { the NVIDIA driver too old for CUDA (install.py stopped before any library): update it - the best the mod gets,
     the default - or go on without CUDA (DirectML: the game may stutter while a line is made); a silent install goes on }
   if SetupFailed and (LastCode = 3) and (OldDriver <> '') then
@@ -234,10 +275,11 @@ begin
       ShellExec('open', 'https://www.nvidia.com/Download/index.aspx', '', '', SW_SHOWNORMAL, ewNoWait, Code);
     end
     else
-      SetupFailed := not RunStep(Name, App + '\uv.exe', Params + ' --runtime directml', App);
+      SetupFailed := not RunStep(Name, NoLibraries, App + '\uv.exe', Params + ' --runtime directml', App);
   end;
-  if not SetupFailed and not RunStep('Скачиваю модели голосов (около 3 ГБ)…', AppPython, '-m bv --fetch-models',
-                                     AppCompanion) then
+  if not SetupFailed and not RunStep('Скачиваю модели голосов (около 3 ГБ)…',
+                                     'Модели голосов не скачались — проверь интернет.', AppPython,
+                                     '-m bv --fetch-models', AppCompanion) then
     Notices := Notices + 'Модели голосов не скачались: программа скачает их при первом запуске.' + #13#10#13#10;
   WizardForm.ProgressGauge.Style := npbstNormal;
   WizardForm.FilenameLabel.Caption := '';

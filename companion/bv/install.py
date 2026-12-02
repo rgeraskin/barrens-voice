@@ -57,6 +57,34 @@ NOTICE = "BV_NOTICE: "    # a line the installer shows the player after the step
 DRIVER = "BV_DRIVER: "    # the driver is too old for CUDA: the installer asks to update it (main, DRIVER_EXIT)
 DRIVER_EXIT = 3
 DIRECTML_COST = "голоса рас будут, но игра может подтормаживать."
+ERROR = "BV_ERROR: "      # why a step failed, a sentence in the player's words: the installer's window says it alone
+# uv's (0.13) and the downloads' words for a network that is not there: a DNS that does not answer, no route, a
+# timeout. Not uv's «Failed to download `пакет`»: it wraps any failure while a wheel comes in, a full disk too
+NETWORK = ("dns error", "failed to lookup address", "no such host", "os error 11001", "getaddrinfo", "error sending request",
+           "failed to fetch", "network timeout", "request failed after", "tcp connect error", "connection refused",
+           "connection reset", "timed out", "network is unreachable", "check your connection", "max retries exceeded",
+           "connecterror", "connectionerror")
+DISK = ("no space left", "os error 28", "os error 112", "errno 28", "not enough space", "недостаточно места")
+
+
+def network_trouble(text: str) -> bool:
+    """Whether `text` (uv's output, an error with its type) says the network failed: the player is told to check it."""
+    low = text.lower()
+    return any(words in low for words in NETWORK)
+
+
+def disk_full(text: str) -> bool:
+    """Whether `text` says the disk ran out of space (uv's «No space left on device (os error 28)», Windows' 112)."""
+    low = text.lower()
+    return any(words in low for words in DISK)
+
+
+class StepFailed(RuntimeError):
+    """A step that failed: its technical reason (the log) and what the player is told (`said`, ERROR)."""
+
+    def __init__(self, reason: str, said: str):
+        super().__init__(reason)
+        self.said = said
 
 
 def runtime_for_this_pc(log=None) -> str:
@@ -141,11 +169,17 @@ def build(root: Path, version_dir: Path, runtime: str, uv: Path, log=print) -> N
     proc = subprocess.Popen(command, env=uv_env(root, version_dir), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, encoding="utf-8", errors="replace",
                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    said = []
     for line in proc.stdout:
         if line.strip():
             log("    " + line.rstrip())
+            said.append(line)
     if proc.wait():
-        raise RuntimeError(f"uv sync завершился с кодом {proc.returncode}")
+        output = "".join(said)
+        raise StepFailed(f"uv sync завершился с кодом {proc.returncode}",
+                         "Python и библиотеки не поставились: на диске не хватило места." if disk_full(output)
+                         else "Python и библиотеки не скачались — проверь интернет." if network_trouble(output)
+                         else "Python и библиотеки не поставились.")
 
 
 def point_current(root: Path, version_dir: Path) -> None:
@@ -372,7 +406,12 @@ def main() -> int:
         if problem is not None and problem[0] == "driver":
             print(DRIVER + problem[1], flush=True)   # the installer: «Обновить драйвер?» - or again, --runtime directml
             return DRIVER_EXIT
-    install(args.root, args.archive, args.runtime, uv)
+    try:
+        install(args.root, args.archive, args.runtime, uv)
+    except Exception as e:
+        # the player's words first (the installer shows the ERROR line), the traceback after it - for the log
+        print(ERROR + getattr(e, "said", "Программа не поставилась."), flush=True)
+        raise
     return 0
 
 

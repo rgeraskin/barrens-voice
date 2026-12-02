@@ -551,6 +551,33 @@ def setup_addon(config: dict, argv: list[str]) -> int:
     return 1 if problem else 0
 
 
+def models_failed(e: BaseException) -> str:
+    """Why the models did not download, as the installer says it: a full disk (its words or the error's number), the
+    network - by the error's kind anywhere in its chain (httpx's transport errors, requests', ConnectionError,
+    TimeoutError: a reset mid-download has Windows' Russian words) or by its words - or neither."""
+    import importlib
+
+    from .install import disk_full, network_trouble
+    kinds = [ConnectionError, TimeoutError]
+    for module, names in (("httpx", ("TransportError",)), ("requests.exceptions", ("ConnectionError", "Timeout"))):
+        try:
+            found = importlib.import_module(module)
+        except ImportError:
+            continue
+        kinds += [getattr(found, name) for name in names if hasattr(found, name)]
+    chain = []
+    while e is not None and all(e is not seen for seen in chain):
+        chain.append(e)
+        e = e.__cause__ or e.__context__
+    text = " ".join(f"{type(x).__name__}: {x}" for x in chain)
+    if disk_full(text) or any(isinstance(x, OSError) and (x.errno == 28 or getattr(x, "winerror", None) == 112)
+                              for x in chain):
+        return "Модели голосов не скачались: на диске не хватило места."
+    if any(isinstance(x, tuple(kinds)) for x in chain) or network_trouble(text):
+        return "Модели голосов не скачались — проверь интернет."
+    return "Модели голосов не скачались."
+
+
 def fetch_models(config: dict) -> int:
     """Everything the race voices need from the network, downloaded now - BarrensVoice.cmd runs this
     right after installing, so the first start neither waits for ~3 GB nor needs the network: F5 in
@@ -572,6 +599,9 @@ def fetch_models(config: dict) -> int:
         log("модели: ударения (~0,7 ГБ) ...")
         Accentor(log, True).load()
     except Exception as e:  # noqa: BLE001 - the first start tries again
+        from .install import ERROR
+        # the installer's window says it, not the error; first, so the log's lines after it keep off its progress label
+        print(ERROR + models_failed(e), flush=True)
         log("модели не скачались — докачаются при первом запуске")
         log(f"    {e}")
         return 1
