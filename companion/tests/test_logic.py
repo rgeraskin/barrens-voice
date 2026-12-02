@@ -1774,6 +1774,23 @@ class Tempo(unittest.TestCase):
         self.assertAlmostEqual(line_seconds(0.04, 0.04, 100, 200, "", self.CONFIG), 2.0)   # 200 % speed
         self.assertAlmostEqual(line_seconds(0.04, 0.04, 100, 100, "", {**self.CONFIG, "f5_tail": 0.5}), 4.5)
 
+    def test_the_near_end_threshold(self):
+        # CUT_TAIL 0.02 s: 30 ms of quiet after the speech is whole (the player heard such takes whole; 0.06 made again
+        # 76 % of the lines), 10 ms is made again
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest("numpy")
+        from bv.f5engine import CUT_TAIL, silence_after
+        rate = 24000
+        speech = np.sin(np.arange(rate) / rate * 2 * np.pi * 150).astype("float32")
+
+        def take(ms):
+            return np.concatenate([speech, np.zeros(int(rate * ms / 1000), dtype="float32")])
+        self.assertGreaterEqual(silence_after(take(30), rate), CUT_TAIL)
+        self.assertGreaterEqual(silence_after(take(20), rate), CUT_TAIL)
+        self.assertLess(silence_after(take(10), rate), CUT_TAIL)
+
     def test_silence_after(self):
         try:
             import numpy as np

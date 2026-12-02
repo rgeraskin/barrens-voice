@@ -42,6 +42,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- A race voice's take is made again only when its speech runs into its last 20 ms
+
+  `CUT_TAIL` 0.06 → 0.02 s: with 0.06 the game made again 76 % of the lines (0.6.0b2–b3's logs, 1391 of 1839), a second longer each, and the player heard every such take of the lab whole, under 0.02 s too. In the lab 0.02 catches a third of the takes at the program's length, 0.06 half. A line heard cut is found in `logs\heard\` (the detailed log) to see where.
 
 - A dictionary key with an apostrophe takes the name typed run together
 

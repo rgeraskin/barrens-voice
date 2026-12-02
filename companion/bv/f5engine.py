@@ -330,7 +330,10 @@ def prepare_voices(config: dict, home: Path, log) -> None:
         log(f"голоса рас из клиента: {e}")
 
 
-CUT_TAIL = 0.06   # seconds of quiet after the last sound below which the ending may not have fit
+# seconds of quiet after the last sound below which the ending may not have fit. 0.06 until 0.6.0: in the game (0.6.0b2-b3's
+# logs) 76 % of the lines were made again so, and the player heard every such take whole, under 0.02 too (docs/bugs.md);
+# with 0.02 a third of the lab's takes, 0.01 one in 24
+CUT_TAIL = 0.02
 
 
 def ending_heard(expected: str, heard: str) -> bool:
@@ -523,7 +526,7 @@ class F5Speaker:
     def _synth(self, slot, text: str, rate: int, character: str = "", say: bool = True):
         """The line in `slot`'s voice. F5 fits the speech into the length it is given, and sometimes
         the last syllable does not fit. A take whose speech runs to its very end (`silence_after`
-        under CUT_TAIL: one line in eight, most of them whole) is made once more with a quarter
+        under CUT_TAIL: a third of the lab's takes, most of them whole) is made once more with a quarter
         more length: always (`f5_end_check` "silence", the default), or only when Whisper does not
         hear the last word ("whisper": a second saved on such lines for 1.5 GB of video memory)."""
         ref_file, ref_text, ref = slot.path, self.ref_text[slot.id], self.ref_seconds[slot.id]

@@ -39,7 +39,7 @@ DEFAULT_CONFIG = {
     "declension": True,
     "f5_margin": 1.25,
     "f5_tail": 0.5,
-    # a take whose speech reaches its very end (about one in eight): "silence" - made again, a second
+    # a take whose speech reaches its very end (f5engine.CUT_TAIL): "silence" - made again, a second
     # longer; "whisper" - made again only if Whisper does not hear the last word (1.5 GB of video memory)
     "f5_end_check": "silence",
     # F5's steps a line (the launcher's settings): 10 as exported; 8 or 6 - sooner, the card freed sooner (f5_schedule)
