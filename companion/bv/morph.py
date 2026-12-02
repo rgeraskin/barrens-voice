@@ -35,6 +35,10 @@ PROPER = ("Geox", "Name", "Surn", "Patr", "Orgn", "Trad")
 CONJUNCTIONS = {"и", "или", "либо", "да"}   # "с танком и чернокнижником": the case carries over
 # "с 1 по ..." - a range: a number or an ordinal between "с" and "по" ("с первого по"; "с тобой по кд"
 # is no range: "по кулдауну")
+# the dictionary's 1.5 («полторы тысячи», «полтора часа»): pymorphy does not decline «полторы», and in any case but
+# the nominative and accusative it is «полутора» with the noun's plural («от полутора тысяч», «к полутора минутам»)
+HALF = re.compile(r"(полтор[аы])(\s+)([а-яё]+)", re.IGNORECASE)
+HALF_AS_IS = {"по", "под"}   # «по полторы тысячи» (each), «под полторы тысячи» (about): the accusative, not CASES' noun case
 RANGE = re.compile(r"(?<![\w'+-])(?:с|со)\s+(\d+(?:-?[а-яё]{1,3})?|[а-яё]+)(?:\s+года)?\s+по\W*$", re.IGNORECASE)
 
 
@@ -70,7 +74,7 @@ class Inflector:
             self.load()
             if self.morph is None:
                 return strip_marks(text)
-            out, last, carried = [], 0, None
+            out, last, carried, carried_from = [], 0, None, ""
             for m in MARKED.finditer(text):
                 before = text[last:m.start()]
                 out.append(before)
@@ -83,12 +87,13 @@ class Inflector:
                 elif word in CASES:
                     case = CASES[word]
                 elif word in CONJUNCTIONS and re.fullmatch(r"\s*\w+\s*", before):
-                    case = carried          # "X и Y": Y takes X's case
+                    case, word = carried, carried_from      # "X и Y": Y takes X's case (and X's preposition)
                 else:
                     case = None
                 keep = m.group(1).startswith(KEEP)        # «=!» in the dictionary: as written, whatever comes before
-                out.append(self.decline(m.group(1), case) if case and not keep else m.group(1))
-                carried = case
+                as_is = keep or (word in HALF_AS_IS and HALF.match(m.group(1)))
+                out.append(self.decline(m.group(1), case) if case and not as_is else m.group(1))
+                carried, carried_from = case, word
                 last = m.end()
             out.append(text[last:])
             return strip_marks("".join(out))
@@ -111,6 +116,14 @@ class Inflector:
 
     def decline(self, phrase: str, case: str) -> str:
         """The start of `phrase` (adjectives up to and including the first noun) put in `case`."""
+        half = HALF.match(phrase)
+        if half:
+            noun = next((o for o in self.morph.parse(half.group(3).lower()) if o.tag.POS == "NOUN"), None)
+            form = noun.inflect({case, "plur"}) if noun and case not in ("nomn", "accs") else None
+            if form is None:
+                return phrase
+            return (self._like(half.group(1), "полутора") + half.group(2) + self._like(half.group(3), form.word)
+                    + phrase[half.end():])
         parts = WORD.findall(phrase)
         words = [i for i, p in enumerate(parts) if re.match(r"[\w'+]", p)]
         parsed = {}

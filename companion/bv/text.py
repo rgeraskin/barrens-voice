@@ -20,6 +20,16 @@ LETTER_RUN = re.compile(r"[^\W\d_]+")
 TRIPLE_WORDS = ("змееед",)       # three letters in a row by right that pymorphy does not know («длинношеее» it does)
 
 
+# a number typed with spaces between its thousands: "10 000", "1 000 000" (a time's or a decimal's digits are not)
+THOUSANDS = re.compile(r"(?<![\d.,:])\b\d{1,3}(?: \d{3})+(?![.,:]?\d|%)")   # "2 100%" is no 2100
+
+
+def join_thousands(text: str) -> str:
+    """"10 000" as one number, "10000" («десять тысяч», not «десять ноль»), before the dictionary: its rules then see
+    the whole number («5 000г» - «пять тысяч золотых»)."""
+    return THOUSANDS.sub(lambda m: m.group().replace(" ", ""), text)
+
+
 def unstretch(text: str, known=None) -> str:
     """Stretched words as typed normally: a letter three times or more in a row is one («нееееет» - «нет»,
     «спасииибаааа» - «спасиба», «goooo» - «go»), so the dictionary finds them and the voice does not stumble on them;
@@ -488,7 +498,8 @@ def ordinal(n: int, before: str, following: str, morph) -> str | None:
 SIGNS = {"плюс", "минус", "икс"}
 # an ordinal's ending glued to its number: "40го", "2007-го", "на 4м этаже" - the ordinal in that form
 # ("2х2" is no "двух": a digit after the ending)
-ENDING = re.compile(r"-?(ого|его|ому|ему|ыми|ими|ым|им|ом|ем|ый|ий|ой|ая|яя|ое|ее|ую|юю|ых|их|ые|ие|ух|ех|го|му|м|й|я|е|ю|х)"
+ENDING = re.compile(r"-?(ьего|ьему|ьими|ьей|ьих|ьим|ья|ье|ьи|ью|"           # «третий»'s: "3ья" - "третья"
+                    r"ого|его|ому|ему|ыми|ими|ым|им|ом|ем|ый|ий|ой|ая|яя|ое|ее|ую|юю|ых|их|ые|ие|ух|ех|го|му|м|й|я|е|ю|х)"
                     r"(?![а-яёa-z\d])", re.IGNORECASE)
 LETTERS_AFTER = re.compile(r"[а-яёa-z]+", re.IGNORECASE)   # "200ХП", "5м": letters glued to a number, read apart
 # a cardinal's case ending glued to it: "до 5ти человек" - "пяти", "с 3мя" - "тремя"
@@ -525,6 +536,8 @@ def ending_form(n: int, ending: str, before: str, morph, noun: str = "") -> str 
     agreeing = [f for f in forms if any(agrees(f, t) for t in nouns)]
     if agreeing:
         forms = agreeing
+    elif ending.lower() == "е" and n % 10 == 0 and before.lower() in ("в", "во"):
+        forms = [f for f in forms if f.tag.number == "plur"] or forms   # a decade: "в 90е" - "в девяностые"
     elif ending.lower() == "м":
         return None
     if not forms:
@@ -665,6 +678,21 @@ def ordinal_as(n: int, gender: str, animacy: str | None, case: str, morph) -> st
     return " ".join(parts)
 
 
+def numeral_case(n: int, spoken: str, before: str, morph) -> str | None:
+    """The case a number with no noun after it takes from the preposition before it: the genitive where only it is
+    asked ("до 10" - "до десяти"), the dative after "к" ("к 1" - "к одному") and after "по" for one ("по 1" - "по
+    одному", "по 1000" - "по одной тысяче"), the accusative of «одна тысяча» after "за", "на", "в", "про", "через"
+    ("за 1000" - "за одну тысячу": the nominative was said)."""
+    word = before.lower()
+    if asked_by(before, n, "", morph) == {"gent"}:
+        return "gent"
+    if word in ("к", "ко") or (word == "по" and (n == 1 or 1000 <= n < 2000)):
+        return "datv"
+    if word in ("за", "на", "в", "во", "про", "через") and 1000 <= n < 2000:
+        return "accs"                                  # «пять тысяч» is the accusative as it is
+    return None
+
+
 def numbers_to_words(text: str) -> str:
     """Digits as Russian words, agreeing with the word after them where pymorphy3 can tell how."""
     try:
@@ -691,13 +719,12 @@ def numbers_to_words(text: str) -> str:
             ending = glued.group(1).lower()
             if ending in ("х", "ух", "ех"):              # "из 2х", "3х": a count in the genitive - "двух", "трёх"
                 return " ".join(to_case(spoken.split(), "gent", morph)), glued.end()
-            # a lone "м" is an ordinal only after a preposition ("на 4м этаже"); "через 5м" is minutes or metres
-            if ending != "м" or before.lower() in GOVERNS:
-                noun = NEXT_WORD.match(m.string, glued.end())
-                as_ordinal = ending_form(n, glued.group(1), before, morph,
-                                         noun.group(1).rsplit("-", 1)[-1] if noun else "")
-                if as_ordinal:
-                    return as_ordinal, glued.end()
+            # a lone "м" is an ordinal only before a noun it agrees with ("на 4м этаже", "5м уровне"; ending_form
+            # checks): "через 5м", "200м" are minutes or metres
+            noun = NEXT_WORD.match(m.string, glued.end())
+            as_ordinal = ending_form(n, glued.group(1), before, morph, noun.group(1).rsplit("-", 1)[-1] if noun else "")
+            if as_ordinal:
+                return as_ordinal, glued.end()
         size = SIZE_AFTER.match(m.string, m.end()) or SIZE_BEFORE.search(m.string, 0, m.start())
         if size and int(size.group(1)) == n:
             return spoken, m.end()                     # "2 на 2 арена" - "два на два"
@@ -769,8 +796,7 @@ def numbers_to_words(text: str) -> str:
                 spoken = first_of_pair(n, last, spoken, noun.group(1).rsplit("-", 1)[-1], morph, before)
             except Exception:  # noqa: BLE001 - a number read in the nominative is still a number
                 pass
-        elif morph is not None and not GOES_ON.match(m.string, m.end()) and \
-                (case := "gent" if asked_by(before, n, "", morph) == {"gent"} else "datv" if before.lower() in ("к", "ко") else None):
+        elif morph is not None and not GOES_ON.match(m.string, m.end()) and (case := numeral_case(n, spoken, before, morph)):
             spoken = " ".join(to_case(spoken.split(), case, morph))     # "ждём до 10." - "до десяти", "2 к 1" - "к одному"
         return spoken, m.end()
 
