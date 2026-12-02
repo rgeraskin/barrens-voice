@@ -2040,6 +2040,145 @@ do
     print("dictionary window ok")
 end
 
+-- The dictionary's search: the places of the query, the case and ё/е not counted, shown one by one
+do
+    local M = ns.DictionaryWindow.Matches
+    local text = "ДамаГер=дам+агер\nмёртвые копи=мёртвые к+опи\nWTS=продам"
+    local places = M(text, "дамагер")
+    assert(#places == 2 and text:sub(places[1][1], places[1][2]) == "ДамаГер", "the case not counted, the bytes the box's")
+    assert(text:sub(places[2][1], places[2][2]) == "дам+агер", "a stress mark not counted: the place with it")
+    assert(#M(text, "дам+агер") == 2 and #M(text, "к+опи") == 2, "nor in the query")
+    places = M(text, "МЕРТВЫЕ")
+    assert(#places == 2 and text:sub(places[1][1], places[1][2]) == "мёртвые", "ё/е not counted")
+    assert(#M(text, "wts") == 1 and #M(text, "  wts ") == 1, "Latin too, spaces round the query not counted")
+    assert(#M(text, "") == 0 and #M(text, "   ") == 0 and #M(text, "zzz") == 0 and #M(text, "+") == 0, "nothing: no places")
+    places = M("ааааа", "аа")
+    assert(#places == 2 and places[2][1] == 5, "places one after another, not overlapping")
+    places = M("а+б+в+г", "вг")
+    assert(#places == 1 and ("а+б+в+г"):sub(places[1][1], places[1][2]) == "в+г", "the place moved on by the marks before it")
+    places = M("к+опи", "к")
+    assert(#places == 1 and places[1][1] == 1 and places[1][2] == 2, "a mark right after the place: not in it")
+
+    local before = #frames
+    local createdBefore = #created
+    local pane = widget()
+    ns.DictionaryWindow.Create(pane)
+    local edit, find, scroll, onward
+    for i = before + 1, #frames do
+        local f = frames[i]
+        if f._scripts.OnEditFocusLost then edit = f end
+        if f._scripts.OnEscapePressed and f._scripts.OnTextChanged and not f._scripts.OnEditFocusLost then find = f end
+        if f._scripts.OnSizeChanged then scroll = f end
+        if f._text == "Далее" then onward = f end
+    end
+    assert(edit and find and scroll and onward, "the box, the search field, the scroll, «Далее»")
+    local function point(f, name)                   -- SetPoint(name, x, y) as the mock keeps it
+        for _, p in ipairs(rawget(f, "_points") or {}) do if p[1] == name then return p end end
+    end
+    local frame
+    for i = before + 1, #frames do
+        local br = point(frames[i], "BOTTOMRIGHT")
+        if br and br[2] == -14 and br[3] == 54 then frame = frames[i] end
+    end
+    assert(frame and point(frame, "TOPLEFT")[3] <= point(find, "TOPLEFT")[3] - 20 - 4, "the list's frame under the search row")
+    -- the game's side: the cursor in bytes, OnCursorChanged with the cursor's place (14 px a line), the highlight
+    local LINE = 14
+    edit._cursor, edit._hl, scroll._scroll = 0, nil, 0
+    edit.GetCursorPosition = function(self) return self._cursor end
+    edit.SetCursorPosition = function(self, pos)
+        if pos == self._cursor then return end
+        self._cursor = pos
+        local _, lines = self._text:sub(1, pos):gsub("\n", "")
+        self._scripts.OnCursorChanged(self, 0, -lines * LINE, 2, LINE)
+    end
+    edit.HighlightText = function(self, a, b) self._hl = { a, b } end
+    scroll.GetHeight = function() return 10 * LINE end
+    scroll.GetVerticalScrollRange = function() return 100 * LINE end
+    scroll.SetVerticalScroll = function(self, v) self._scroll = v end
+    local where
+    local function status()
+        for i = createdBefore + 1, #created do
+            local t = created[i]._text
+            if t and (t:find(" из ", 1, true) or t:find("не найдено", 1, true)) then where = created[i] end
+        end
+        return where and where._text or ""
+    end
+    pane._scripts.OnShow(pane)
+    local lines = {}
+    for i = 1, 60 do lines[i] = "слово" .. i .. "=как" end
+    lines[40] = "Мёртвые копи=мёртвые к+опи"
+    lines[50] = "в копи=в к+опи"
+    edit._text = table.concat(lines, "\n")
+    find._text = "КОПИ"
+    find._scripts.OnTextChanged(find, true)
+    local first = edit._text:find("копи", 1, true)
+    assert(edit._hl[1] == first - 1 and edit._hl[2] == first - 1 + #"копи", "the first place highlighted")
+    assert(edit._cursor == first - 1 + #"копи", "the cursor after it")
+    assert(status() == "1 из 4", "where it is: " .. status())
+    assert(scroll._scroll == 39 * LINE - (10 * LINE - LINE) / 2, "scrolled: the place in the middle of the view")
+    find._scripts.OnEnterPressed(find)
+    assert(status() == "2 из 4" and edit._text:sub(edit._hl[1] + 1, edit._hl[2]) == "к+опи", "Enter: the next one, marked")
+    onward._scripts.OnClick(onward)
+    onward._scripts.OnClick(onward)
+    assert(status() == "4 из 4" and scroll._scroll == 49 * LINE - (10 * LINE - LINE) / 2, "«Далее» too")
+    onward._scripts.OnClick(onward)
+    assert(status() == "1 из 4", "after the last: the first again")
+    -- the cursor moved by the player (a click, a key): the list does not jump to the middle
+    local kept = scroll._scroll
+    edit._scripts.OnCursorChanged(edit, 0, -5 * LINE, 2, LINE)
+    assert(scroll._scroll == kept, "only a found place scrolls the list")
+    onward._scripts.OnClick(onward)
+    find._text = "копи"
+    find._scripts.OnTextChanged(find, true)
+    assert(status() == "1 из 4", "typing: from the top again")
+    -- one place, Enter again: the cursor stays, no scroll waits - a move by the player afterwards does not scroll
+    local one = edit._text
+    edit._text = one .. "\nединственное=ок"
+    find._text = "единственное"
+    find._scripts.OnTextChanged(find, true)
+    find._scripts.OnEnterPressed(find)
+    assert(status() == "1 из 1", status())
+    kept = scroll._scroll
+    edit._scripts.OnCursorChanged(edit, 0, -3 * LINE, 2, LINE)
+    assert(scroll._scroll == kept, "the cursor not moved by the search: nothing to scroll to")
+    edit._text = one
+    find._text = "копи"
+    -- the edges: a place in the first lines scrolls to the top, one at the very end to the end
+    local range = scroll.GetVerticalScrollRange
+    scroll.GetVerticalScrollRange = function() return 20 * LINE end
+    lines[2] = "копилка=к+опилка"
+    lines[59] = "копьё=копь+ё"
+    edit._text = table.concat(lines, "\n")
+    edit._cursor = 0
+    find._scripts.OnTextChanged(find, true)
+    assert(scroll._scroll == 0, "near the top: scrolled to 0, not above it")
+    for _ = 1, 4 do onward._scripts.OnClick(onward) end
+    assert(status() == "5 из 6", status())
+    onward._scripts.OnClick(onward)
+    assert(status() == "6 из 6" and scroll._scroll == 20 * LINE, "near the end: the end of the range")
+    scroll.GetVerticalScrollRange = range
+    -- nothing found, then the same query again by Enter: from the top
+    find._text = "нетутакого"
+    find._scripts.OnTextChanged(find, true)
+    find._text = "копи"
+    find._scripts.OnEnterPressed(find)
+    assert(status() == "1 из 6", "after «не найдено», Enter starts from the top")
+    find._text = "нетутакого"
+    find._scripts.OnTextChanged(find, true)
+    assert(status():find("не найдено", 1, true) and edit._hl[1] == 0 and edit._hl[2] == 0, "none: said, no highlight")
+    find._text = "  "
+    find._scripts.OnTextChanged(find, true)
+    assert(status() == "", "an empty query: nothing said")
+    find._text = "+"
+    find._scripts.OnTextChanged(find, true)
+    assert(status() == "", "stress marks only: nothing to find, nothing said")
+    find._text = "копи"
+    find._scripts.OnTextChanged(find, true)
+    pane._scripts.OnShow(pane)
+    assert(find._text == "" and status() == "", "a new showing: the search cleared")
+    print("dictionary search ok")
+end
+
 -- Tooltips with paragraphs: a line each, an empty one between them (a line of " ", as the game's own tooltips)
 do
     local saved, got = GameTooltip, {}
