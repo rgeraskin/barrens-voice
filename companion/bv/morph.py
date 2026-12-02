@@ -187,6 +187,12 @@ class Inflector:
         """`new` with the letter case of `original` (letter by letter, so "Зул'Фаррак" keeps its
         second capital) and its stress mark, when the stressed vowel is in the unchanged part."""
         plain = original.replace("+", "")
+        # pymorphy may put «ё» for the replacement's «е» («Гномрёгана», «рэтчёта»), and the stress in that part was lost
+        # with it: that «ё» goes back to «е». Not the other way: «ружьё» rightly becomes «о ружье»
+        same = 0
+        while same < min(len(plain), len(new)) and plain[same].lower().replace("ё", "е") == new[same].lower().replace("ё", "е"):
+            same += 1
+        new = "".join(a if a.lower() == "е" and b.lower() == "ё" else b for a, b in zip(plain[:same], new[:same])) + new[same:]
         new = "".join(c.upper() if i < len(plain) and plain[i].isupper() else c for i, c in enumerate(new))
         if "+" in original:
             at = original.index("+")

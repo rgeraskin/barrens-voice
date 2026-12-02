@@ -104,6 +104,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A dictionary word declined after a preposition keeps its own «е» and its stress
+
+  pymorphy wrote «ё» where the word has «е», and the stress went with it: «для гномер» was «для Гномрёгана», «для ratchet» «для рэтчёта». The part the declined form shares with the replacement is now taken as the replacement writes it: «для Гномрег+ана», «для рэтчета».
+
 - The minimap button follows the edge of a square minimap
 
   With a square minimap (OneForAll's «Квадратная миникарта», ElvUI and the like) the button went round it as if it were round. It now asks `GetMinimapShape()`, the minimap addons' common agreement, after CatQuest's button: on the edge in a square quarter, on the circle in a round one; no such function - round. The shape is asked again a second after login: a minimap addon loaded after this one (OneForAll) makes the minimap square at its own login, after ours. A minimap made square during the game moves the button at the next drag or `/reload`.

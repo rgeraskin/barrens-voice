@@ -630,6 +630,8 @@ class Pipeline(unittest.TestCase):
             # CatChat's «=!» entries: not declined after a preposition
             "из тм": "из Таррен Милл", "из molten core": "из молтен кор", "с дбм": "с дэ-бэ-+эм", "в итем": "в айтем",
             "на оффер": "на оффер", "5 с стек": "пять серебра стак", "из иф": "из Стальгорна",
+            # declension keeps the word's own «е» and its stress (pymorphy wrote «Гномрёгана», «рэтчёта»)
+            "для гномер": "для Гномрег+ана", "для ratchet": "для рэтчета",
             "о ружье": "о ружье", "ружье": "ружьё",                      # ... and a replacement's «ё» that a case drops stays dropped
             "почем стак?": "почём стак?", "Почем?": "Почём?",            # «ё» from yo_safe.txt, the capital kept
             # names stressed as the player says them, in every form; an entry's reading with one inside too («АБ»)
