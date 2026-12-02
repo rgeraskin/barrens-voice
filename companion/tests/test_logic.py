@@ -1054,7 +1054,11 @@ class Pipeline(unittest.TestCase):
                     "суббббота": "суббота", "nooob": "н+уб", "Оооочень": "Очень", "неее": "не",
                     # a word that only starts with a stem is no word as typed: «бафффф» is unstretched, then the stem
                     "бафффф": "б+аф", "хилерррр": "х+илер", "дебафффф": "деб+аф",
-                    "из зулфарррака": "из Зул'Фарр+ака"})                      # two letters: a stem («зулфаррак*») knows them
+                    "из зулфарррака": "из Зул'Фарр+ака",                       # two letters: a stem («зулфаррак*») knows them
+                    # mixed case (a player's log, 02.12, beta 4: «МУуууу+у+ууу», «почеМУУУУУУУУУУУУУУ+УУ» went to F5 as typed):
+                    # unstretched; the case stays as typed when capitals start before the stretch («почеМУ», «НЕт») -
+                    # the player's choice, 02.12: F5 misplaced the stress in «подгород» alike in either case
+                    "МУуууууууу": "му", "почеМУУУУУУУУУУУУУУУУ": "почеМУ", "НЕЕЕЕт": "НЕт"})
 
     def test_roga_is_a_rogue(self):
         self.check({"нужна рога в рейд": "нужна р+ога в рейд", "для роги": "для р+оги", "с рогой": "с р+огой",
