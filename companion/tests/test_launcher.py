@@ -929,6 +929,9 @@ class Install(unittest.TestCase):
         self.assertLess(step.index("Why := StepError"), step.index("Why := Offline"))      # a full disk not «интернет»
         self.assertLess(step.index("StepOffline := False;"), step.index("ExecAndLogOutput"))
         self.assertIn("SuppressibleMsgBox(Why + ", step)
+        # an empty line before «Журнал установки», in the step's window and in the last one after «Отмена»
+        self.assertEqual(iss.count("#13#10 + 'Журнал установки: '"), iss.count("#13#10#13#10 + 'Журнал установки: '"))
+        self.assertEqual(iss.count("#13#10#13#10 + 'Журнал установки: '"), 2)
         self.assertIn("    if NetworkTrouble(S) then\n      StepOffline := True;", iss)
         self.assertIn("  L := Lowercase(S);", iss)
         self.assertEqual(iss.count("RunStep(Name, NoLibraries, "), 2)                       # CUDA, then DirectML

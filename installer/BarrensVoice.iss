@@ -220,7 +220,7 @@ begin
     «again» (3 alone is also Windows' «path not found» for a program that did not start) }
   until Result or WizardSilent or ((LastCode = 3) and (OldDriver <> '')) or
         (SuppressibleMsgBox(Why + #13#10#13#10 +
-                            'Повторить? Скачанное заново не скачивается.' + #13#10 + 'Журнал установки: ' +
+                            'Повторить? Скачанное заново не скачивается.' + #13#10#13#10 + 'Журнал установки: ' +
                             ExpandConstant('{log}'), mbError, MB_RETRYCANCEL, IDCANCEL) <> IDRETRY);
 end;
 
@@ -284,7 +284,7 @@ begin
   WizardForm.ProgressGauge.Style := npbstNormal;
   WizardForm.FilenameLabel.Caption := '';
   if SetupFailed and not DriverToUpdate then
-    SuppressibleMsgBox(FailedText + #13#10 + 'Журнал установки: ' + ExpandConstant('{log}'), mbError, MB_OK, IDOK)
+    SuppressibleMsgBox(FailedText + #13#10#13#10 + 'Журнал установки: ' + ExpandConstant('{log}'), mbError, MB_OK, IDOK)
   else if Notices <> '' then
     SuppressibleMsgBox(Trim(Notices), mbInformation, MB_OK, IDOK);
 end;
