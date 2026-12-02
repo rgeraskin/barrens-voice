@@ -181,6 +181,12 @@ class StderrToLog:
         return getattr(self.console, name)
 
 
+def heard_folder(config: dict) -> Path | None:
+    """Where the player keeps each chat line's sound (the newest 50, audio.HEARD_KEEP): with `log_details` (on by
+    default) logs\\heard, else none."""
+    return LOG_DIR / "heard" if config.get("log_details") else None
+
+
 def prune_logs(keep_days: int) -> None:
     """Delete daily logs older than `keep_days` (0: keep them all)."""
     if keep_days <= 0 or not LOG_DIR.is_dir():
@@ -718,7 +724,7 @@ def main() -> int:
     inflector = Inflector(log, config.get("declension", True))
     inflector.load()
     from .audio import Player
-    player = Player(config["max_queue"], log=log, gain=config["volume"] / 100)
+    player = Player(config["max_queue"], log=log, gain=config["volume"] / 100, keep=heard_folder(config))
     player.start()
     player.check()                                  # the sound device: said now if it does not open
     sapi = Speaker(config, log, accentor, player)

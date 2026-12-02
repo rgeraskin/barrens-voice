@@ -244,7 +244,7 @@ class Speaker(threading.Thread):
                     continue
                 if attempt is not voice:
                     self.log(f"  вместо него: {attempt.description}")
-                self.player.play(self._loud(audio, line), generation)
+                self.player.play(self._loud(audio, line), generation, label=f"{sender}: {line.text[:40]}")
                 break
 
 

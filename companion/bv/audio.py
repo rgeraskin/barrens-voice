@@ -9,11 +9,14 @@ import queue
 import threading
 import time
 import wave
+from datetime import datetime
+from pathlib import Path
 
 from . import protocol
 
 TAIL = 0.25   # seconds of silence after each line
 PAUSE_MAX = 90.0   # a pause whose "resume" never came ends by itself
+HEARD_KEEP = 50    # the lines' sounds `Player.keep` holds: the newest
 
 
 def wav(pcm: bytes, rate: int, volume: float = 1.0, tail: float = TAIL) -> bytes:
@@ -227,7 +230,7 @@ class Player(threading.Thread):
     """The lines in turn, through an output (`out`: the stream, StreamOut; the tests give a fake). The lines come made at
     full loudness (the engines' own evening-out only); the volume the addon asks is applied as they play."""
 
-    def __init__(self, max_queue: int = 8, log=None, out=None, gain: float = 1.0):
+    def __init__(self, max_queue: int = 8, log=None, out=None, gain: float = 1.0, keep: Path | None = None):
         super().__init__(daemon=True, name="player")
         self.items: queue.Queue = queue.Queue()
         self.max_queue = max_queue
@@ -238,7 +241,7 @@ class Player(threading.Thread):
         self.running = threading.Event()   # cleared while paused (CatQuest speaks)
         self.running.set()
         self.paused_at = 0.0
-        self.current = None          # (generation, data, received) being played
+        self.current = None          # (generation, data, received, label) being played
         self.cut_by_pause = False
         self.again = None            # the line a pause cut: played again from its start
         self.out = out
@@ -247,6 +250,9 @@ class Player(threading.Thread):
         # in their order, and read by the output for every block of the line playing; before the first frame,
         # config.json's own (the program's notices at its start)
         self.gain = gain
+        # a folder for each line's sound as it goes to the device (log_details): a line the player heard cut is found
+        # by its time in the log, and its file tells whether the cut is in the sound made or in the playing
+        self.keep = keep
 
     def set_gain(self, gain: float) -> None:
         """The volume asked now: the line playing follows at once (the stream), the next ones are played so too."""
@@ -261,11 +267,14 @@ class Player(threading.Thread):
             return 0.0
         return max(0.0, time.monotonic() - self.playing_until)
 
-    def play(self, data: bytes, generation: int | None = None, received: float | None = None) -> None:
+    def play(self, data: bytes, generation: int | None = None, received: float | None = None,
+             label: str | None = None) -> None:
         """Queue a line; one made for an earlier generation (before a stop) is dropped. With
         max_queue lines made and waiting, it waits for room - synthesis ahead of the playing - rather
         than lose a line already made (which lines to drop is decided before they are made:
-        queue_line). `received`: when the companion got the line (monotonic) - its first sound is logged from it."""
+        queue_line). `received`: when the companion got the line (monotonic) - its first sound is logged from it.
+        `label`: whose line and how it starts - a chat line's sound is kept (`keep`) under it; none (the device check
+        at the start) is not kept."""
         if generation is not None and generation != self.generation:
             return
         made_for = self.generation
@@ -273,7 +282,7 @@ class Player(threading.Thread):
             time.sleep(0.05)
         if self.generation != made_for:          # a stop while it waited
             return
-        self.items.put((self.generation, data, received))
+        self.items.put((self.generation, data, received, label))
 
     def pause(self) -> bool:
         """Hold the lines (CatQuest speaks): the one being played is cut, to be played again from its
@@ -326,6 +335,23 @@ class Player(threading.Thread):
             self.silent = True
             self.log(f"звук не играет: {why} — пробую снова со следующей строкой")
 
+    def _save(self, data: bytes, label: str) -> None:
+        """`data` - the line's WAV as the device gets it, before the volume (applied as it plays) - into `keep` as
+        <date>_<time>.wav, the newest HEARD_KEEP kept; the log names the file and `label` (whose line, how it starts: it
+        is logged as the sound starts to play, after other lines when there is a queue, once for each part of a long
+        line). A folder that cannot be written is said once, and no more is saved."""
+        try:
+            self.keep.mkdir(parents=True, exist_ok=True)
+            now = datetime.now()
+            name = f"{now:%Y-%m-%d_%H-%M-%S}-{now.microsecond // 1000:03d}.wav"
+            (self.keep / name).write_bytes(data)
+            for old in sorted(self.keep.glob("*.wav"))[:-HEARD_KEEP]:
+                old.unlink(missing_ok=True)
+            self.log(f"    звук: {Path(self.keep.name) / name} — {label}")
+        except OSError as e:
+            self.log(f"    звук строк больше не сохраняю ({self.keep}): {e}")
+            self.keep = None
+
     def run(self) -> None:
         while True:
             item, self.again = self.again, None
@@ -344,7 +370,7 @@ class Player(threading.Thread):
 
     def _play(self, item) -> None:
         self._wait_running()
-        generation, data, received = item
+        generation, data, received, label = item
         if generation != self.generation:
             return
         self.stopped.clear()
@@ -357,6 +383,8 @@ class Player(threading.Thread):
         if out is None:                       # no device: the line is not heard (said once)
             self.current = None
             return
+        if self.keep is not None and label:
+            self._save(data, label)
         length = seconds(data)
         self.playing_until = time.monotonic() + length
         out.play(data, self.level, self.stopped, length)
@@ -368,5 +396,5 @@ class Player(threading.Thread):
         if self.stopped.is_set():
             self.playing_until = time.monotonic()
             if self.cut_by_pause and generation == self.generation:
-                self.again = (generation, data, None)    # played again: its first sound is no news
+                self.again = (generation, data, None, None)   # played again: its first sound is no news, its sound kept
         self.current = None

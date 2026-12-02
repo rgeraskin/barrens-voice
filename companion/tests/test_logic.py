@@ -1932,6 +1932,81 @@ class PauseForCatQuest(unittest.TestCase):
             self.assertTrue(any(m.startswith("пауза для CatQuest дольше") for m in logged), logged)
 
 
+class HeardLines(unittest.TestCase):
+    def test_each_line_s_sound_is_kept_the_newest_only(self):
+        # log_details: the sound of each line as the device gets it, named by its time in the log - a line heard cut is
+        # found, and its file tells whether the cut is in the sound made or in the playing
+        import tempfile
+        import time
+        from unittest import mock
+        from bv import audio
+        played, fake = fake_out()
+        logged = []
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(audio, "HEARD_KEEP", 3):
+            keep = Path(d) / "heard"
+            p = audio.Player(8, log=logged.append, out=fake, keep=keep)
+            p.start()
+            lines = [marked_line(mark, 0.01) for mark in (b"A", b"B", b"C", b"D")]
+            for n, line in enumerate(lines):
+                p.play(line, label=f"Вася: строка {n}")
+            p.play(marked_line(b"E", 0.01))                  # no label (the device check at the start): not kept
+            deadline = time.monotonic() + 5
+            while len(played) < 5 and time.monotonic() < deadline:
+                time.sleep(0.02)
+            files = sorted(keep.glob("*.wav"))
+            self.assertEqual([f.read_bytes() for f in files], lines[1:])           # the newest 3, as played
+            said = [m.strip() for m in logged if m.strip().startswith("звук:")]
+            self.assertEqual(len(said), 4)
+            # the file and whose line it is: logged as it starts to play, so it is found with a queue too
+            self.assertTrue(said[-1].endswith(f"{files[-1].name} — Вася: строка 3") and "heard" in said[-1], said)
+
+    def test_a_replay_after_a_pause_is_not_kept_again(self):
+        import tempfile
+        import time
+        from bv import audio
+        played, fake = fake_out()
+        logged = []
+        with tempfile.TemporaryDirectory() as d:
+            keep = Path(d) / "heard"
+            p = audio.Player(8, log=logged.append, out=fake, keep=keep)
+            p.start()
+            p.play(marked_line(b"A", 0.6), label="Вася: длинная")
+            time.sleep(0.2)
+            p.pause()                                    # CatQuest: the line cut, to be played again
+            time.sleep(0.2)
+            p.resume()
+            deadline = time.monotonic() + 5
+            while len(played) < 2 and time.monotonic() < deadline:
+                time.sleep(0.02)
+            self.assertEqual(played, [b"A", b"A"])
+            self.assertEqual(len(list(keep.glob("*.wav"))), 1)
+            self.assertEqual(sum(m.strip().startswith("звук:") for m in logged), 1)
+
+    def test_kept_with_the_detailed_log_only(self):
+        from bv.__main__ import LOG_DIR, heard_folder
+        self.assertEqual(heard_folder({"log_details": True}), LOG_DIR / "heard")
+        self.assertIsNone(heard_folder({"log_details": False}))
+
+    def test_a_folder_that_cannot_be_written_is_said_once(self):
+        import tempfile
+        import time
+        from bv import audio
+        played, fake = fake_out()
+        logged = []
+        with tempfile.TemporaryDirectory() as d:
+            blocked = Path(d) / "file"
+            blocked.write_text("")                                                   # a file where the folder would be
+            p = audio.Player(8, log=logged.append, out=fake, keep=blocked / "heard")
+            p.start()
+            p.play(marked_line(b"A", 0.01), label="Вася: а")
+            p.play(marked_line(b"B", 0.01), label="Вася: б")
+            deadline = time.monotonic() + 5
+            while len(played) < 2 and time.monotonic() < deadline:
+                time.sleep(0.02)
+            self.assertEqual(played, [b"A", b"B"])                                   # the lines still play
+            self.assertEqual(sum("больше не сохраняю" in m for m in logged), 1, logged)
+
+
 class LiveVolume(unittest.TestCase):
     """The mouse wheel's volume reaches the line already playing: the stream reads the volume asked for every block, both
     ways, 0..2 of the line (over full the peaks eased); a line is made at full loudness."""

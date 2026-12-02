@@ -340,7 +340,7 @@ class F5SpeakerLoad(unittest.TestCase):
         class Player:
             generation = 0
 
-            def play(self, data, generation, received=None):
+            def play(self, data, generation, received=None, label=None):
                 pass
         with tempfile.TemporaryDirectory() as d:
             speaker, logged = self.speaker(Path(d), [self.voice(Path(d))], Onnx(), Player())
@@ -380,7 +380,7 @@ class F5SpeakerLoad(unittest.TestCase):
         class Player:
             generation = 0
 
-            def play(self, data, generation, received=None):
+            def play(self, data, generation, received=None, label=None):
                 played.append((data[:4], generation))
         from unittest import mock
         from bv import f5engine
@@ -418,7 +418,7 @@ class F5SpeakerLoad(unittest.TestCase):
 
         import numpy as np
         from bv import f5engine
-        made, played, tails = [], [], []
+        made, played, tails, labels = [], [], [], []
 
         class Onnx:
             in_rate = 24000
@@ -431,8 +431,9 @@ class F5SpeakerLoad(unittest.TestCase):
         class Player:
             generation = 0
 
-            def play(self, data, generation, received=None):
+            def play(self, data, generation, received=None, label=None):
                 played.append(received)
+                labels.append(label)
         real_wav_bytes = f5engine.wav_bytes
 
         def wav_bytes(samples, rate, volume, gain_db=0.0, tail=f5engine.TAIL):
@@ -460,6 +461,9 @@ class F5SpeakerLoad(unittest.TestCase):
             if first:
                 self.assertEqual(played, [line.received, None])
                 self.assertEqual(tails, [f5engine.GAP, f5engine.TAIL])                  # the part's tail: the gap
+                # whose line and how it starts, each part with its number: the kept sound found by it (log_details)
+                self.assertEqual(labels[-2:], ["Громмаш: Привет. Кто в рейд? Идём (1/2)",
+                                               "Громмаш: Привет. Кто в рейд? Идём (2/2)"])
             else:
                 self.assertEqual(played, [line.received])
                 self.assertEqual(tails, [f5engine.TAIL])
@@ -669,7 +673,7 @@ class F5SpeakerLoad(unittest.TestCase):
         class Player:
             generation = 0
 
-            def play(self, data, generation, received=None):
+            def play(self, data, generation, received=None, label=None):
                 played.append(data[:4])
         with tempfile.TemporaryDirectory() as d:
             speaker, logged = self.speaker(Path(d), [self.voice(Path(d))], Onnx(), Player())

@@ -640,7 +640,8 @@ class F5Speaker:
                     if self.config.get("debug"):
                         self.log(f"  синтез {time.perf_counter() - started:.2f} с, {sound:.1f} с звука"
                                  + (f" (часть {index + 1} из {count})" if count > 1 else ""))
-                    self.player.play(data, generation, received if index == 0 else None)
+                    self.player.play(data, generation, received if index == 0 else None,
+                                     f"{line.sender}: {line.text[:40]}" + (f" ({index + 1}/{count})" if count > 1 else ""))
             except Exception as e:  # noqa: BLE001 - one bad line must not stop the reader
                 self.log(f"F5-TTS: {e}")
                 continue

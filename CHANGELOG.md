@@ -12,6 +12,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- With the detailed log, each line's sound is kept
+
+  `log_details`, on by default - so every install keeps them: the sound of each chat line as it goes to the sound device, before the volume, in `logs\heard\` (the newest 50, named by date and time; the device check at the start and a line played again after a pause are not kept). As a line starts to play the log says «звук: heard\… — Вася: начало строки», a long line's parts with «(2/3)»: with a queue it comes after other lines' «к синтезу», so the name and the first words pair it. A line heard cut is found so: a cut in the file is the synthesis's, a whole file points at the playing. A folder that cannot be written is said once in the log, and the lines play on.
+
 - The installer puts the addon into the games
 
   After installing, a page «Аддон в игры» lists the World of Warcraft clients found (Forever and retail, found as the launcher finds them), each with its folder and the addon there, every box ticked (retail's marked «ритейл мало тестировался»). Next installs the addon into the ticked ones; one that fails is said, with the launcher's «установить аддон» to try again. No game found, or a silent install: no page.
