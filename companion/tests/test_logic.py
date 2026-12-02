@@ -618,10 +618,18 @@ class Pipeline(unittest.TestCase):
             "ловкость iv": "ловкость iv", "Diablo IV": "Diablo IV", "жми V": "жми V", "ловкость V": "ловкость V",
             # Огри, Андер as written after a preposition («=!»), in their forms
             "для огри": "для +Огри", "для андер": "для +Андер", "к андеру": "к +Андеру", "с андером": "с +Андером",
+            # CatChat's entries: chat abbreviations, «-нибудь», places, trade
+            "крч я пас": "короче я пас", "пхд вайп": "походу в+айп", "кто нить идёт?": "кто-нибудь идёт?",
+            "рди? пул": "р+еди? п+ул", "все реди?": "все р+еди?", "иду в иф": "иду в Стальгорн", "wts black lotus": "продам блэк лотус",
+            "из ук": "из П+одгорода", "нпс тут": "эн-пэ-+эс тут", "спд": "спд",
             # round 68: a capital preposition at a line's start agrees, an abbreviation in capitals does not; ten digits stay
             "До60 качаюсь": "До шестидесяти кач+аюсь", "ОТ2 нужен": "от два нужен", "Чары1234567890": "Чары 1234567890",
             # «к/д», «ч/з» before a number in seconds: seconds, as «кд 5с» (the seconds rules do not see a marked replacement)
             "к/д 5с": "кулд+аун пять секунд", "ч/з 5с": "через пять секунд", "к/д 5 мин": "кулд+аун пять мин",
+            "они прокнули": "они пр+окнули", "в ЗФ": "в Зул'Фарр+ак", "втс меч": "продам меч",
+            # CatChat's «=!» entries: not declined after a preposition
+            "из тм": "из Таррен Милл", "из molten core": "из молтен кор", "с дбм": "с дэ-бэ-+эм", "в итем": "в айтем",
+            "на оффер": "на оффер", "5 с стек": "пять серебра стак", "из иф": "из Стальгорна",
             "о ружье": "о ружье", "ружье": "ружьё",                      # ... and a replacement's «ё» that a case drops stays dropped
             "почем стак?": "почём стак?", "Почем?": "Почём?",            # «ё» from yo_safe.txt, the capital kept
             # names stressed as the player says them, in every form; an entry's reading with one inside too («АБ»)
@@ -1089,7 +1097,7 @@ class Pipeline(unittest.TestCase):
                     "т.е.я пас": "то есть я пас", "т.е.бесплатно": "то есть бесплатно", "т.е.рл": "то есть эр-+эл",
                     "т.е.кк": "то есть окей", "т.е.5к": "то есть пять тысяч", "те кто": "те кто",
                     "пакет.е": "пакет.е", "т.еще": "т.ещё", "т.е.60лвл": "то есть шестидесятый уровень",
-                    "т.е.50%": "то есть пятьдесят процентов", "т.е.imho": "то есть +имхо", "т.е.barrens": "то есть barrens", "т.е.+1": "то есть +один"})
+                    "т.е.50%": "то есть пятьдесят процентов", "т.е.imho": "то есть +имхо", "т.е.barrens": "то есть барренс", "т.е.+1": "то есть +один"})
 
     def test_yomayo(self):
         self.check({"емае": "ёма+ё", "Ёмае, опять": "ёма+ё, опять", "ЕМАЕ": "ёма+ё", "о емае, опять": "о ёма+ё, опять",
@@ -1144,7 +1152,7 @@ class Pipeline(unittest.TestCase):
     def test_np_by_case(self):
         # «нп» in lower case (or «Нп» starting a phrase) is «без проблем», the dungeon only in capitals
         self.check({"спасибо! нп": "спасибо! без проблем", "Нп, обращайся": "без проблем, обращайся",
-                    "го в НП": "го в Непроглядную пучину", "из НП": "из Непроглядной пучины", "нпс": "нпс"})
+                    "го в НП": "го в Непроглядную пучину", "из НП": "из Непроглядной пучины", "нпс": "эн-пэ-+эс"})   # not «нп»
 
     def test_keep_case_mark(self):
         # «=!»: a replacement as written, never declined after a preposition - a word, a regex; without it: declined

@@ -182,9 +182,12 @@
 - [CatQuest](https://www.curseforge.com/wow/addons/catquest) и [Wayfarer](https://www.curseforge.com/wow/addons/wayfarer-russian-voiceover) — русская озвучка квестов WoW Forever.
 - [wowdev/wow-listfile](https://github.com/wowdev/wow-listfile) — список файлов игры, по которому находятся реплики рас.
 - [F5-TTS](https://github.com/SWivid/F5-TTS) и русская модель [Misha24-10/F5-TTS_RUSSIAN](https://huggingface.co/Misha24-10/F5-TTS_RUSSIAN) — голоса рас, [DakeQQ/F5-TTS-ONNX](https://github.com/DakeQQ/F5-TTS-ONNX) и [ONNX Runtime](https://onnxruntime.ai) — их быстрый запуск на видеокарте.
+- [CatChat](https://www.curseforge.com/wow/addons/catchat) — часть сокращений чата в стандартном словаре.
 - [RUAccent](https://github.com/Den4ikAI/ruaccent) — ударения, [pymorphy3](https://github.com/no-plagiarism/pymorphy3) и [num2words](https://github.com/savoirfairelinux/num2words) — склонение и числа, [eyo-kernel](https://github.com/e2yo/eyo-kernel) — буква «ё».
 - [Whisper](https://huggingface.co/openai/whisper-large-v3-turbo) — распознаёт реплики для образцов голосов, [Parselmouth](https://github.com/YannickJadoul/Parselmouth) — интонация вопросов, [windows-capture](https://github.com/NiiightmareXD/windows-capture) — снимок окна игры.
 - [uv](https://github.com/astral-sh/uv) и [Inno Setup](https://jrsoftware.org/isinfo.php) — установщик, [Simple Icons](https://github.com/simple-icons/simple-icons) — значки на вкладке «Помощь» и в окне «Помощь» лаунчера.
+
+Что взято из других аддонов — в [THIRD_PARTY_NOTICES.txt](addon/BarrensVoice/THIRD_PARTY_NOTICES.txt).
 
 ## Сделано с AI
 

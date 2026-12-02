@@ -12,6 +12,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- The addon's third-party parts and their licences in one file
+
+  `THIRD_PARTY_NOTICES.txt` in the addon folder says what comes from other addons and carries their MIT texts: from CatQuest (daniilcathey) the minimap button's frame, drag and square placement, the «Помощь» tab's address box and two lines of the dictionary's code; from CatChat 615 chat abbreviations. Everything else is Barrens Voice's own.
+
 - With the detailed log, each line's sound is kept
 
   `log_details`, on by default - so every install keeps them: the sound of each chat line as it goes to the sound device, before the volume, in `logs\heard\` (the newest 50, named by date and time; the device check at the start and a line played again after a pause are not kept). As a line starts to play the log says «звук: heard\… — Вася: начало строки», a long line's parts with «(2/3)»: with a queue it comes after other lines' «к синтезу», so the name and the first words pair it. A line heard cut is found so: a cut in the file is the synthesis's, a whole file points at the playing. A folder that cannot be written is said once in the log, and the lines play on.
@@ -85,6 +89,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   «Ун'Горо» as «Ун'Г+оро» (uhn-GOH-roh, warcraft.wiki.gg), typed with an apostrophe, a space, a dash or as one word, not declined: RUAccent left it unstressed.
 
   «Зул'Фаррак» typed in full in its forms («из Зул'Фаррака») and run together («зулфаррак»), «ЗФ» and «ZF» as «Зул'Фарр+ак», the stress at the end as in «Зул'Гур+уб» and «Ан'Кир+адж», as the player says: «ЗФ» was «Зул'Ф+аррак», after the English.
+
+  615 entries from the dictionary of the CatChat addon (MIT, (c) 2026 Daniil (daniilcathey), its text in the addon's `THIRD_PARTY_NOTICES.txt`): chat abbreviations («крч» «короче», «пхд» «походу», «спсб» «спасибо»), «-нибудь» typed «нить» («кто нить», «ктонить»), places, dungeons and characters in Latin as players say them, classes and combat, trade, letter abbreviations. Only those read the same in any context; their readings brought to ours («auc» «аукци+он», «ogri» «+Огри», «ук» «П+одгород», letters as «эн-пэ-+эс»), and «спд», «чип», the Cyrillic «ан'кираж», «хпс», «фпс», «бафф», «сл», `org` and `w me` left out (spell damage; a Russian word; RUAccent's «Ан'Кир+аж» kept; our rules want «хпс», «фпс» as typed - «2 к хпс», «скачки фпс»; our stems say «б+аффы»; «сл» is «следующий» in chat; `org` took «wowhead.org», `w me` «go w/ me»). «рди», «реди», `ready` read «р+еди», not «готов» («все готов?»). Entries that declined badly after a preposition - phrases («из гуда джоб», «из Таррена Милл»), letters («с дэ-бэ-+эмами»), words pymorphy takes for plurals («с айтемами», «в офферы») - are «=!», in the dictionary's second part.
 
   Names stressed as the player says them, in every form: «Ар+ати», «Тан+арис», «Лордер+он», «Дрен+ор», «+Артас», «Сульф+урас», «Дарн+ас», «Терам+ор», «таур+ен», «м+урлок» (RUAccent: «+Арати», «Танар+иса», «Л+ордерон», «Др+еноре», «Арт+аса», «Сульфур+аса», «Д+арнас», «Тер+амора», the last two unstressed). Entries whose reading holds one get it too («АБ» «Низина Ар+ати», «goa» «дар +Артаса»): a replacement is not read by the dictionary again.
 

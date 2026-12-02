@@ -158,6 +158,20 @@ class Games(unittest.TestCase):
             self.assertIn("0.4.0b16", (target / "NewsData.lua").read_text(encoding="utf-8"))  # its «Что нового» too
 
 
+class ThirdPartyNotices(unittest.TestCase):
+    def test_the_notices_reach_the_game(self):
+        # the addon's parts from CatQuest and CatChat keep their MIT texts: the file goes with the addon into the game
+        # (install_addon skips *.md - a notices file renamed so would be dropped silently)
+        from bv.launcher.model import ADDON, install_addon
+        source = Path(__file__).resolve().parents[2] / "addon" / ADDON
+        with tempfile.TemporaryDirectory() as d:
+            game = make_game(Path(d) / "_forever_", "0.3.0")
+            target = install_addon(source, game)
+            notices = (target / "THIRD_PARTY_NOTICES.txt").read_text(encoding="utf-8")
+            self.assertIn("Copyright (c) 2026 daniilcathey", notices)
+            self.assertIn("Copyright (c) 2026 Daniil (daniilcathey)", notices)
+
+
 class Paths(unittest.TestCase):
     """An install is told by its mark file (paths.layout): its data and cache folders, its starter. BV_DATA,
     BV_CACHE and BV_STARTER override them (tests, odd setups); not installed, the companion's own folder."""

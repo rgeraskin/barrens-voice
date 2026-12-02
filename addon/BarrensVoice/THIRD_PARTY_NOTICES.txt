@@ -1,0 +1,59 @@
+Barrens Voice - third-party notices
+
+Barrens Voice is under the MIT licence (LICENSE in its repository and its releases: github.com/rgeraskin/barrens-voice).
+The parts below come from other addons and keep their own licences.
+
+CatQuest (daniilcathey), MIT - its text below
+- Minimap.lua: the minimap button's frame and textures, its drag round the ring and its place on a square minimap
+  (the table of shapes by quarters, the ray to the edge) - after CatQuest's Hub.lua (CreateMinimapButton,
+  MINI_SHAPES, ns.MiniOffset). The table of shapes is the common one (LibDBIcon-1.0's minimapShapes too).
+- UI.lua: UI.LinkRow's address box (the text kept, selected for Ctrl+C) - CatQuest's CopyBox (Hub.lua).
+- Dictionary.lua: D.Norm's two lines that lower Russian letters - as in CatQuest's Lore.lua.
+
+MIT License
+
+Copyright (c) 2026 daniilcathey
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+CatChat (Daniil, daniilcathey), MIT - its text below
+- Dictionary.lua: the two blocks of D.DEFAULT whose comment names CatChat - 615 one-line chat abbreviations
+  («крч=короче», «втс=продам»), their readings partly redone.
+
+MIT License
+
+Copyright (c) 2026 Daniil (daniilcathey)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

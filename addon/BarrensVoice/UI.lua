@@ -155,6 +155,7 @@ function UI.LinkRow(parent, x, y, width, key, icon)
     local copy = UI.Button(parent, "Копировать", 96, function() ns.CopyLink(key) end)
     copy:SetPoint("RIGHT", open, "LEFT", -4, 0)
     UI.Tooltip(copy, "Лаунчер положит адрес в буфер обмена.\n\nБез него — щёлкни по адресу и нажми Ctrl+C.")
+    -- the address box: CatQuest's CopyBox (its Hub.lua; MIT, THIRD_PARTY_NOTICES.txt) - the text kept, selected for Ctrl+C
     local box = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
     box:SetHeight(20)
     box:SetAutoFocus(false)
