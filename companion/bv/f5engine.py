@@ -161,6 +161,15 @@ ONNX_REPO = "rgeraskin/barrens-voice-f5-onnx"
 CAPITAL_STRESSED = re.compile(r"[А-ЯЁ](?=\+[а-яё])")
 
 
+def question_settings(config: dict) -> dict:
+    """config.json `question_intonation` as shape() takes it: all of it off unless `question_shaping` is on (off by
+    default, DEVELOPMENT.md «Интонация вопросов»)."""
+    settings = dict(config.get("question_intonation") or {})
+    if not config.get("question_shaping", False):
+        settings.update(yes_no_rise_st=0, wh_peak_st=0)
+    return settings
+
+
 TARGET_RMS = 0.08     # about -22 dBFS: every voice about as loud as the others
 PEAK = 0.95
 
@@ -578,7 +587,7 @@ class F5Speaker:
                 piece, sr = self._synth(slot, group, rate, character)
                 if pieces:
                     pieces.append(np.zeros(int(sr * GAP), dtype=piece.dtype))
-                pieces.append(shape(piece, sr, group, self.config.get("question_intonation")))
+                pieces.append(shape(piece, sr, group, question_settings(self.config)))
                 if stopped():
                     return                          # stopped meanwhile: no need to finish
             wav = np.concatenate(pieces)

@@ -1734,6 +1734,20 @@ class HighVoices(unittest.TestCase):
             self.assertAlmostEqual(self.f0(y, rate, 0.2, 0.6), f0, delta=f0 * 0.06)   # the body as it was
             self.assertGreater(self.f0(y, rate, 1.4, 1.55), f0 * 2 ** (5 / 12))        # the end well up
 
+    def test_a_question_is_left_as_f5_made_it_by_default(self):
+        # question intonation is off (`question_shaping`, DEVELOPMENT.md): the line as F5 made it; on, as it was
+        from bv.__main__ import DEFAULT_CONFIG
+        from bv.f5engine import question_settings
+        from bv.intonation import shape
+        x, rate = self.voice(150)
+        off = question_settings(DEFAULT_CONFIG)
+        self.assertIs(shape(x, rate, "Ты ид+ёшь?", off), x)
+        self.assertIs(shape(x, rate, "Кто ид+ёт?", off), x)
+        on = question_settings({**DEFAULT_CONFIG, "question_shaping": True})
+        self.assertGreater(self.f0(shape(x, rate, "Ты ид+ёшь?", on), rate, 1.4, 1.55), 150 * 2 ** (5 / 12))
+        self.assertGreater(self.f0(shape(x, rate, "Кто ид+ёт?", on), rate, 0.1, 0.4), 150 * 2 ** (3 / 12))
+        self.assertEqual(DEFAULT_CONFIG["question_intonation"], {"yes_no_rise_st": 7, "yes_no_end_db": 8, "wh_peak_st": 6})
+
     def test_a_piece_too_short_stays_as_it_is(self):
         # Praat cannot analyse pitch in ~50 ms: the docstring's promise, unchanged, not a PraatError
         from bv.intonation import shape

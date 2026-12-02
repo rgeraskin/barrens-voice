@@ -363,6 +363,47 @@ class F5SpeakerLoad(unittest.TestCase):
             loop.join(5)
         self.assertFalse([m for m in logged if "к синтезу" in m], logged)
 
+    def test_the_question_intonation_goes_through_its_switch(self):
+        # render hands shape() question_settings(config): nothing lifted by default (question_shaping off), the set
+        # values with it on. A render that took question_intonation as it is would lift the questions still
+        import tempfile
+
+        import numpy as np
+        from bv import f5engine
+        seen = []
+        state = {"on": False}
+
+        class Onnx:
+            in_rate = 24000
+
+            def synth(self, ref_audio, ref_text, text, total):
+                return np.concatenate([np.full(2400, 0.3, dtype="float32"), np.zeros(4800, dtype="float32")]), 24000
+
+        class Player:
+            generation = 0
+
+            def play(self, data, generation, received=None, label=None):
+                pass
+
+        def shape(samples, rate, text, settings=None):
+            seen.append((state["on"], dict(settings or {})))
+            return samples
+        with unittest.mock.patch.object(f5engine, "shape", shape):
+            for on in (False, True):
+                state["on"] = on
+                with tempfile.TemporaryDirectory() as d:
+                    speaker, _ = self.speaker(Path(d), [self.voice(Path(d))], Onnx(), Player())
+                    speaker.config["question_shaping"] = on
+                    loop = threading.Thread(target=speaker._synth_loop)
+                    loop.start()
+                    self.assertTrue(speaker.ready.wait(5))
+                    speaker.say(Line("say", "Громмаш", "Orc", "2", "", "", "Идёшь в рейд? Кто танк?", 100, "f5"))
+                    speaker.lines.put(None)
+                    loop.join(5)
+        self.assertTrue(any(not on for on, _ in seen) and any(on for on, _ in seen), seen)
+        for on, settings in seen:
+            self.assertEqual((settings["yes_no_rise_st"], settings["wh_peak_st"]), (7, 6) if on else (0, 0), seen)
+
     def test_a_capital_right_before_a_stress_mark_goes_lower_case(self):
         # F5 at 8 and 6 steps misread «П+одгород», not «п+одгород»: the capital before the mark goes lower case. A mark
         # further on («Порт+ал», «Ст+оп»), before a capital vowel («+Эльфы») and a word in capitals («ОРД+А») stay

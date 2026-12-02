@@ -55,6 +55,10 @@ DEFAULT_CONFIG = {
     "character_tempo": 0.08,
     # F5 only; 0 turns a part off. See bv/intonation.py.
     "question_intonation": {"yes_no_rise_st": 7, "yes_no_end_db": 8, "wh_peak_st": 6},
+    # question_intonation on: off - by ear it gave growling voices artifacts, the yes/no rise did not mend F5's own
+    # stress slips, and a question word's peak was barely heard (DEVELOPMENT.md). A key of its own, so the off reaches
+    # the installs that have question_intonation written in
+    "question_shaping": False,
     "kind_gain_db": {"yell": 3, "whisper": -4},
     "voice_shifts": [-1.5, 1.5],
     "wow_dir": "",
