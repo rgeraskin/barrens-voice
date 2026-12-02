@@ -166,6 +166,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
   «ХУЕВО» was «хуёвО», «БУРГЕРЫ» «б+ургерЫ» - a capital inside a word: the stem's replacement is lower case, the ending was kept as typed.
 
+- The sound that does not play is said in Russian
+
+  With every playback device in Windows off the launcher's yellow line said PortAudio's «звук не играет: Error querying device -1». Now «нет звукового устройства (все выходы Windows отключены?)»; a device not found or busy has its own words, another error «звуковое устройство не открылось». PortAudio's text is a detail under it, in the log and the «Журнал» window.
+
 ## [0.5.0] - 2026-11-23
 
 ### Added

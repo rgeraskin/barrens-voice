@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import io
 import queue
+import re
 import threading
 import time
 import wave
@@ -105,6 +106,24 @@ def samples_of(data: bytes):
 
 class StreamBroken(OSError):
     """The stream failed twice for one line, the list of devices read again between: the device is gone for good."""
+
+
+# PortAudio's words for why the sound did not open or play, in the player's (the launcher's yellow line): the first
+# whose words the error has. «device -1»: no default output - every playback device in Windows off (beta 4, 02.12.2026)
+SOUND_PROBLEMS = (
+    ("device -1", "нет звукового устройства (все выходы Windows отключены?)"),
+    ("invalid device", "звуковое устройство не найдено (его отключили?)"),
+    ("device unavailable", "звуковое устройство недоступно (его отключили или его заняла другая программа?)"),
+)
+
+
+def sound_problem(why: str) -> str:
+    """`why` (PortAudio's error, alone or after our words) as the player reads it: a known one in Russian
+    (SOUND_PROBLEMS), another with PortAudio's English in it «звуковое устройство не открылось», ours as it is."""
+    for words, said in SOUND_PROBLEMS:
+        if words in why.lower():
+            return said
+    return "звуковое устройство не открылось" if re.search(r"[A-Za-z]", why) else why
 
 
 class StreamOut:
@@ -333,9 +352,14 @@ class Player(threading.Thread):
         self.play(wav(b"\0\0" * 2400, 24000, tail=0))
 
     def _silent(self, why: str) -> None:
+        """Said once until a line plays: why in the player's words (sound_problem), PortAudio's own under it - a detail,
+        in the log and the launcher's «Журнал», not in its yellow line ("Error querying device -1" was there)."""
         if not self.silent:
             self.silent = True
-            self.log(f"звук не играет: {why} — пробую снова со следующей строкой")
+            said = sound_problem(why)
+            self.log(f"звук не играет: {said} — пробую снова со следующей строкой")
+            if said != why:
+                self.log(f"    {why}")
 
     def _save(self, data: bytes, label: str) -> None:
         """`data` - the line's WAV as the device gets it, before the volume (applied as it plays) - into `keep` as

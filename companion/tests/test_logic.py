@@ -2328,7 +2328,25 @@ class LiveVolume(unittest.TestCase):
         for mark in (b"A", b"B", b"C"):
             p.play(marked_line(mark, 0.05))
         time.sleep(0.5)
-        self.assertEqual([m.split(":")[1].strip().split(" —")[0] for m in logged], ["gone", "gone again"])
+        said = [m for m in logged if not m.startswith(" ")]                  # PortAudio's words: the details under them
+        self.assertEqual(len(said), 2, logged)
+        self.assertTrue(all(m.startswith("звук не играет: ") for m in said), logged)
+        self.assertEqual([m.strip() for m in logged if m.startswith(" ")], ["gone", "gone again"])
+
+    def test_our_own_words_need_no_detail(self):
+        # a reason already in Russian (StreamOut's «звук остановился…») is said as it is, with no detail line under it
+        import time
+        from bv import audio
+
+        class Out:
+            def play(self, data, level, stopped, length):
+                raise audio.StreamBroken("звук остановился: устройство пропало?")
+        logged = []
+        p = audio.Player(8, log=logged.append, out=Out())
+        p.start()
+        p.play(marked_line(b"A", 0.05))
+        time.sleep(0.3)
+        self.assertEqual(logged, ["звук не играет: звук остановился: устройство пропало? — пробую снова со следующей строкой"])
 
     @unittest.skipUnless(sys.platform == "win32", "sounddevice is installed on Windows only")
     def test_the_real_library(self):
@@ -2403,9 +2421,11 @@ class LiveVolume(unittest.TestCase):
                 p.play(marked_line(mark, 0.05))
             time.sleep(0.6)
         self.assertEqual(played, [b"C"])
-        self.assertEqual(len(logged), 1, logged)
-        self.assertTrue(logged[0].startswith("звук не играет: не открылось звуковое устройство"), logged)
+        self.assertEqual(len(logged), 2, logged)                   # said once, PortAudio's words a detail under it
+        self.assertTrue(logged[0].startswith("звук не играет: звуковое устройство не открылось — "), logged)
         self.assertEqual(logs.level_of(logged[0]), "WARN")
+        self.assertEqual(logged[1], "    не открылось звуковое устройство: PortAudio: no device")
+        self.assertEqual(logs.level_of(logged[1]), "DEBUG")
 
     def test_a_stream_waits_longer_for_its_first_block(self):
         # a device waking up (a headset switched on) gives its first block late: FIRST_STALL for a stream's first
@@ -2499,8 +2519,8 @@ class LiveVolume(unittest.TestCase):
             while not logged and time.monotonic() < deadline:
                 time.sleep(0.02)
             time.sleep(0.1)                             # and nothing more said after the first word
-        self.assertEqual(len(logged), 1, logged)
-        self.assertTrue(logged[0].startswith("звук не играет: не открылось звуковое устройство"), logged)
+        self.assertEqual(len(logged), 2, logged)
+        self.assertTrue(logged[0].startswith("звук не играет: звуковое устройство не открылось — "), logged)
 
     def test_the_sound_mapper_is_the_device(self):
         # Windows' sound mapper (MME's first output) follows the default output, as winsound does
@@ -2675,10 +2695,24 @@ class LiveVolume(unittest.TestCase):
         p.play(marked_line(b"B", 0.1))
         time.sleep(0.8)
         self.assertEqual(sd.opened, 4)                              # each line: twice, the list read again between
-        self.assertEqual(len(logged), 1, logged)
-
-        self.assertTrue(logged[0].startswith("звук не играет: device unavailable"), logged)
+        self.assertEqual(len(logged), 2, logged)
+        self.assertTrue(logged[0].startswith("звук не играет: звуковое устройство недоступно"), logged)
         self.assertEqual(logs.level_of(logged[0]), "WARN")
+        self.assertEqual(logged[1], "    device unavailable")
+
+    def test_the_reason_in_the_players_words(self):
+        # every playback device in Windows off: the yellow line said «Error querying device -1» (beta 4, 02.12.2026)
+        from bv.audio import sound_problem
+        self.assertEqual(sound_problem("Error querying device -1"), "нет звукового устройства (все выходы Windows отключены?)")
+        self.assertEqual(sound_problem("не открылось звуковое устройство: Error querying device -1"),
+                         "нет звукового устройства (все выходы Windows отключены?)")
+        self.assertEqual(sound_problem("Error opening OutputStream: Invalid device [PaErrorCode -9996]"),
+                         "звуковое устройство не найдено (его отключили?)")
+        self.assertEqual(sound_problem("Error opening OutputStream: Device unavailable [PaErrorCode -9985]"),
+                         "звуковое устройство недоступно (его отключили или его заняла другая программа?)")
+        self.assertEqual(sound_problem("Error starting stream: Unanticipated host error [PaErrorCode -9999]"),
+                         "звуковое устройство не открылось")
+        self.assertEqual(sound_problem("звук остановился: устройство пропало?"), "звук остановился: устройство пропало?")
 
 
 class PlayerErrors(unittest.TestCase):
