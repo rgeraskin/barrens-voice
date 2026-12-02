@@ -280,17 +280,48 @@ ns.ADDON_TAGS = {}
 for _, name in ipairs({ "questie", "dbm", "bigwigs", "details", "skada", "recount", "rsa",
                         "novainstancetracker", "leatrix", "autoinvite", "elvui", "vuhdo", "healbot",
                         "weakauras", "mrt", "exrt", "angryassign", "raidassist", "questhelper", "guidelime",
-                        "restedxp", "zygor", "lfgbulletinboard", "classicquestlog", "auctionator" }) do
+                        "restedxp", "zygor", "lfgbulletinboard", "classicquestlog", "auctionator",
+                        "polestar", "rxp", "rxpguides", "restedxpguides", "questline", "groupquest", "deadlybossmods",
+                        "littlewigs", "attune", "deathlog", "hardcore" }) do
     ns.ADDON_TAGS[name] = true
 end
 
---- The addon a chat line comes from (its name as written), or nil for a line a player typed.
+--- An addon's name as written before ":" or in <...>, [...]: up to three Latin words, 24 signs at most
+--- ("RestedXP Guides", "Deadly Boss Mods"), and its key: lowered, without spaces and signs ("restedxpguides").
+local function AddonName(name)
+    if not name or #name > 24 or name:find("[^%w%s!%-']") or not name:find("^%a") then return nil end
+    local words = select(2, name:gsub("%S+", ""))
+    if words > 3 then return nil end
+    return (name:gsub("%s+$", "")), name:gsub("[^%w]", ""):lower()
+end
+
+-- a damage meter's amount: a number and maybe a thousand or a million, Latin or Russian ("12.3K", "12,3к", "1.2M")
+local AMOUNT_SUFFIX = { [""] = true, K = true, k = true, M = true, m = true, ["К"] = true, ["к"] = true, ["М"] = true,
+                        ["м"] = true }
+
+--- A damage meter's line: "1. Имя 12.3K (45.2%)", "2. Имя 1,2к (1.2K, 45.6%)" - a place, a name, an amount, a share.
+local function MeterLine(text)
+    local suffix, share = text:match("^%s*%d+%.%s+%S+%s+[%d%.,]+(%S-)%s*%(([^)]*)%)")
+    return suffix ~= nil and AMOUNT_SUFFIX[suffix] and share:find("%d%%") ~= nil
+end
+
+--- The addon a chat line comes from (its name as written), or nil for a line a player typed. Besides a name:
+--- a quest objective's progress with no name - a counter right after a colon ("Кабан убит: 3/5") and a quest's
+--- link (|Hquest: or Questie's "[[43] Name (1234)]") in one line; a player's "ЛФМ [quest] 3/5" (a party's fill) is
+--- theirs - and a damage meter's line ("1. Имя 12.3K (45.2%)").
 function ns.AddonLine(text)
     if type(text) ~= "string" then return nil end
     local name = text:match("^%s*{[^}]+}%s*(%a[%w%-]*!?)%s*:")
     if name then return name end
-    name = text:match("^%s*[<%[]%s*(%a[%w%-]*!?)%s*[>%]]") or text:match("^%s*(%a[%w%-]*!?)%s*:")
-    if name and ns.ADDON_TAGS[(name:gsub("!$", "")):lower()] then return name end
+    for _, found in ipairs({ text:match("^%s*[<%[]%s*([^<>%[%]]-)%s*[>%]]") or false,
+                             text:match("^%s*([^:]-)%s*:") or false }) do
+        local written, key = AddonName(found or nil)
+        if written and ns.ADDON_TAGS[key] then return written end
+    end
+    if text:find(":%s*%d+/%d+") and (text:find("|Hquest:", 1, true) or text:find("%[%[%d+[^%]]*%][^%]]*%(%d+%)%]")) then
+        return "отчёт о задании"
+    end
+    if MeterLine(text) then return "счётчик урона" end
     return nil
 end
 
