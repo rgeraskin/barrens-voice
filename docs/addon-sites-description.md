@@ -1,6 +1,6 @@
 # Barrens Voice
 
-Barrens Voice reads World of Warcraft chat aloud in Russian, each player in a voice matching their character's race and gender.
+Barrens Voice is a chat text-to-speech (TTS) addon: it reads World of Warcraft chat aloud in Russian, each player in a voice matching their character's race and gender.
 
 It needs the Russian game client and Barrens Voice Launcher, a free open-source Windows program ([source code on GitHub](https://github.com/rgeraskin/barrens-voice)) that does the speaking: without it the addon stays silent. Get the launcher from the [latest release](https://github.com/rgeraskin/barrens-voice/releases/latest).
 
@@ -11,7 +11,7 @@ Russian is the only language so far: if you would like it in yours, help is welc
 
 *Для тех, у кого левый глаз устал косить в угол чата.*
 
-Озвучивает чат World of Warcraft живыми русскими голосами, и у каждого игрока свой голос: орк звучит как орк, ночная эльфийка — как ночная эльфийка.
+Озвучка чата World of Warcraft живыми русскими голосами: у каждого игрока свой голос — орк звучит как орк, ночная эльфийка — как ночная эльфийка.
 
 ⚠️ Аддону нужна программа Barrens Voice Launcher для Windows — она и читает чат вслух. Без неё аддон молчит. Программа бесплатная, с открытым исходным кодом: весь код — [на GitHub](https://github.com/rgeraskin/barrens-voice). Скачай установщик со [страницы последнего выпуска](https://github.com/rgeraskin/barrens-voice/releases/latest) и запусти: он поставит лаунчер, а лаунчер — голоса и сам аддон. Аддон, уже поставленный отсюда, тоже подойдёт.
 
@@ -22,6 +22,18 @@ Russian is the only language so far: if you would like it in yours, help is welc
 Сделано для WoW Forever с русским клиентом, работает и в ритейле. Хорошо проверено на **WoW Forever** с видеокартой 👉**NVIDIA**👈. Ритейл проверен мало, а на видеокартах AMD и Intel мод не проверялся совсем. Если ты играешь в ритейл или у тебя видеокарта AMD или Intel — напиши, как работает 🙂
 
 Мод ничего не внедряет в игру: это обычный аддон и программа Barrens Voice Launcher рядом с ним.
+
+## Что умеет
+
+- У каждого игрока голос его расы и пола. Голоса — из русской озвучки самой игры, на расу их несколько.
+- Чат звучит как разговор: «Громмаш спрашивает: …», «Громмаш пишет в гильдии: …», а несколько строк подряд от одного игрока — одна речь, с именем только в начале.
+- Сленг и сокращения читаются словами: «WTS» — «продам», «дд» — «дамагер», «лфг» — «ищу группу». Ссылки на предметы и квесты — названиями, числа — словами в нужной форме.
+- Свой словарь: пишешь, как читать слово, и сразу слушаешь кнопкой «Озвучить».
+- Не перебивает озвучку квестов CatQuest и Wayfarer.
+- Гибко настраивается: какие каналы читать, озвучивать ли имена и смайлики, скорость и громкость, голоса рас или Windows — и даже какой голос у конкретного игрока.
+- Окно чата можно сделать прозрачным — чат и так звучит.
+- Не вмешивается в игру: программа работает отдельно и ничего не загружает в запущенную игру — строки чата она видит на экране, как программа записи экрана. Ставится без прав администратора.
+- Всё работает на твоём компьютере: программа никуда не отправляет текст чата.
 
 ## Как это работает
 
@@ -117,7 +129,7 @@ Russian is the only language so far: if you would like it in yours, help is welc
 
 Если голоса рас на твоём компьютере звучат плохо или тормозят — можно включить голоса Windows. Однако звучат они механически, а из русских в Windows по умолчанию обычно есть только Ирина.
 
-Для разнообразия можно поставить [RHVoice](https://rhvoice.su/voices/), [Silero](https://github.com/snakers4/silero-models/releases?q=SAPI) или голоса Edge через [NaturalVoiceSAPIAdapter](https://github.com/gexgd0419/NaturalVoiceSAPIAdapter).
+Для разнообразия можно поставить [RHVoice](https://rhvoice.su/voices/), [Silero](https://github.com/snakers4/silero-models/releases?q=SAPI) или голоса Edge через [NaturalVoiceSAPIAdapter](https://github.com/gexgd0419/NaturalVoiceSAPIAdapter) (онлайн-голоса Microsoft).
 
 <p align="center"><img src="https://raw.githubusercontent.com/rgeraskin/barrens-voice/master/docs/images/addon-voices.webp" alt="Вкладка «Голоса»: голоса рас или Windows и список голосов Windows"></p>
 
@@ -152,7 +164,7 @@ Russian is the only language so far: if you would like it in yours, help is welc
 
 ## Ограничения
 
-- **В ритейле в подземельях, рейдах, на боссах, в эпохальных+ и PvP чат не озвучивается**: там игра закрывает чат от аддонов. У Forever таких проблем нет.
+- **В ритейле в подземельях, рейдах, на боссах, в эпохальных+ и PvP чат не озвучивается**: там игра закрывает чат от аддонов. В Forever чат подземелий озвучивается.
 - Свёрнутую игру лаунчер не видит, и строки к нему не доходят. А игру под другим окном (Alt+Tab) — видит.
 - С гаммой на минимуме лаунчер не различает полоску, и чат не читается.
 
