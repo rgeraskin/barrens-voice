@@ -4,11 +4,15 @@ the voice does not).
 F5 says "Идёшь с нами?" as often as not like a statement, and question references did not help (not
 even real actors' questions from the game client: the Russian F5 does not carry that intonation
 over from a reference). So:
-- a yes/no question ("Идёшь с нами?") gets its end lifted: the last `span` seconds of voice rise to
-  `yes_no_rise_st` semitones above the line's median pitch. F5 also lets the last syllable of a line
-  die away like a statement's ("Есть хил в гр+уппу?": "-пу", after the "пп" pause, is 15-20 dB below
-  the rest), so the rise lands on something barely heard; that syllable is brought up to
-  `yes_no_end_db` dB below the loud parts of the line (None turns this off);
+- a yes/no question rises to `yes_no_rise_st` semitones above the line's median pitch on the stressed syllable of
+  its last word, as Russian does («Идёшь в Мёртвые к+опи?»: up on «ко», down on «пи»). With the stress on the last
+  syllable («Ты ид+ёшь?») the last `span` seconds of voice rise to the end. A rise to the very end of «к+опи» made
+  «пи» the highest syllable, and players heard «коп+и». The stressed syllable is found among the loudness peaks of
+  the vowels, counted from the end (`nuclei`; too few peaks - from where its vowel sits among the line's, as below).
+  F5 also lets the last syllable of a line die away like a statement's ("Ты ид+ёшь?": "-дёшь" well below the rest),
+  so a rise on it lands on something barely heard; a stressed last syllable is brought up to `yes_no_end_db` dB
+  below the loud parts of the line (None turns this off). An unstressed one stays as quiet as F5 made it: louder, it
+  sounded stressed;
 - a question with a question word ("Кто идёт?") falls in Russian; it gets a peak of `wh_peak_st`
   semitones on the stressed vowel of the question word instead.
 
@@ -99,6 +103,72 @@ def stressed_vowel(text: str, word_index: int) -> tuple[int, int]:
     return before + k, max(1, sum(sum(ch in VOWELS for ch in w) for w in words))
 
 
+def post_tonic(text: str) -> int | None:
+    """How many syllables of the line's last word follow its stressed one: "к+опи" 1, "гр+уппу" 1, "+озеро" 2, "ид+ёшь"
+    0 (a run of vowels, «ые» in "м+ощные", is one: said in one go, one loudness peak). None when the line does not end
+    in a Cyrillic word whose stress is known (a Latin word or a number last; no mark on a word of two vowels or more)."""
+    m = re.search(r"([а-яё+]+)[^а-яёa-z0-9]*$", _last_sentence(text.lower()))
+    if not m:
+        return None
+    word = m.group(1)
+    if "+" in word[:-1]:
+        after = word[word.rindex("+", 0, len(word) - 1) + 2:]
+    elif "ё" in word:
+        after = word[word.index("ё") + 1:]
+    elif sum(ch in VOWELS for ch in word) == 1:
+        return 0
+    else:
+        return None
+    return len(re.findall(f"[{VOWELS}]+", after))
+
+
+DIP_DB = 3.0          # a dip this deep under both peaks parts two syllables
+POST_TONIC_ST = -2    # the syllables after a stressed one fall this far under the line's median
+FALL = 0.08           # in this many seconds, mostly in the consonant after the stressed syllable
+
+
+def nuclei(snd) -> list[tuple[float, float, float]]:
+    """The syllables of a parselmouth Sound as (start, peak, end) seconds: peaks of its loudness under 1 kHz (vowels; «с»,
+    «ш» are above it) in 10 ms frames, at most 35 dB under the loudest; two peaks are two syllables when the loudness
+    between them dips DIP_DB under both. A syllable runs from the lowest point before its peak to the lowest after."""
+    import numpy as np
+    from parselmouth.praat import call
+    low = call(snd, "Filter (pass Hann band)", 0, 1000, 100).values[0]
+    n = int(snd.sampling_frequency * 0.01)
+    k = len(low) // n
+    if k < 3:
+        return []
+    db = 20 * np.log10(np.sqrt(np.mean(low[:k * n].reshape(k, n) ** 2, axis=1)) + 1e-9)
+    db = np.convolve(db, np.ones(3) / 3, mode="same")
+    floor = db.max() - 35
+    peaks: list[int] = []
+    for i in range(1, k - 1):
+        if db[i] <= floor or db[i] < db[i - 1] or db[i] <= db[i + 1]:
+            continue
+        if peaks and db[peaks[-1]:i + 1].min() > min(db[peaks[-1]], db[i]) - DIP_DB:
+            if db[i] > db[peaks[-1]]:
+                peaks[-1] = i                   # one syllable: its louder peak
+        else:
+            peaks.append(i)
+    sound = np.where(db > floor)[0]
+    bounds = [sound[0]] + [a + int(np.argmin(db[a:b + 1])) for a, b in zip(peaks, peaks[1:])] + [sound[-1] + 1]
+    return [(snd.xmin + bounds[j] * 0.01, snd.xmin + (peaks[j] + 0.5) * 0.01, snd.xmin + bounds[j + 1] * 0.01)
+            for j in range(len(peaks))]
+
+
+def stressed_syllable(snd, samples, rate: int, text: str, after: int) -> tuple[float, float, float]:
+    """(start, peak, end) seconds of the stressed syllable of the line's last word, `after` syllables before its end: the
+    loudness peaks counted from the end; with fewer peaks than that, estimated from where its vowel sits among the
+    line's vowels in the voice's span (as a question word's)."""
+    found = nuclei(snd)
+    if len(found) > after:
+        return found[-1 - after]
+    a, b = speech_span(samples, rate)
+    k, count = stressed_vowel(text, len(WORD.findall(text.lower())) - 1)
+    syllable = (b - a) / count
+    return a + k * syllable, a + (k + 0.5) * syllable, a + (k + 1) * syllable
+
+
 def speech_span(samples, rate: int) -> tuple[float, float]:
     """Start and end of the voice (20 ms frames louder than a tenth of the loudest)."""
     import numpy as np
@@ -163,17 +233,31 @@ def _shaped(samples, rate: int, text: str, settings: dict, what: str):
     median = float(np.median([f for _, f in pts]))
     new = call("Create PitchTier", "question", snd.xmin, snd.xmax)
 
+    after = post_tonic(text) if what == "yes_no" else None
     if what == "yes_no":
-        span = 0.45
         end = pts[-1][0]
-        start = end - span
         target = median * 2 ** (settings["yes_no_rise_st"] / 12)
+        if after:                               # up on the stressed syllable, down after it
+            s0, top, s1 = stressed_syllable(snd, samples, rate, text, after)
+            start = max(pts[0][0], s0 - 0.15)
+            peak = max(min(top + 0.03, end), start)
+        else:                                   # stressed last (or not known): up to the end
+            start, peak = end - 0.45, end
         f_start = float(np.interp(start, [p[0] for p in pts], [p[1] for p in pts]))
         for t, f in pts:
             if t < start:
                 call(new, "Add point", t, f)
         for k in range(21):
-            call(new, "Add point", start + span * k / 20, _ease(f_start, target, k / 20))
+            call(new, "Add point", start + (peak - start) * k / 20, _ease(f_start, target, k / 20))
+        if after:                               # held to the syllable's end, then down to the end of the line
+            low = median * 2 ** (POST_TONIC_ST / 12)
+            hold = min(max(peak, s1 - FALL / 2), end)
+            call(new, "Add point", hold, target)
+            fall = min(FALL, end - hold)
+            for k in range(1, 11):
+                call(new, "Add point", hold + fall * k / 10, _ease(target, low, k / 10))
+            if end > hold + fall:
+                call(new, "Add point", end, low)
     else:
         a, b = speech_span(samples, rate)
         k, count = stressed_vowel(text, question_word(text))
@@ -183,8 +267,8 @@ def _shaped(samples, rate: int, text: str, settings: dict, what: str):
 
     call([new, manip], "Replace pitch tier")
     out = call(manip, "Get resynthesis (overlap-add)").values[0].astype("float32")
-    if what == "yes_no" and settings["yes_no_end_db"] is not None:
-        out = boost_last_syllable(out, rate, settings["yes_no_end_db"])
+    if what == "yes_no" and settings["yes_no_end_db"] is not None and not after:
+        out = boost_last_syllable(out, rate, settings["yes_no_end_db"])     # only a stressed last syllable
     return out
 
 

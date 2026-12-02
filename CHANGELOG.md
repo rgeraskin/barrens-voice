@@ -160,6 +160,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
   «ХУЕВО» was «хуёвО», «БУРГЕРЫ» «б+ургерЫ» - a capital inside a word: the stem's replacement is lower case, the ending was kept as typed.
 
+- A yes/no question rises on the stressed syllable of its last word, not on the last syllable
+
+  «Идёшь в Мёртвые к+опи?» was heard as «коп+и»: the question's rise went to the very end, and the quiet last syllable was brought up too, so «пи» was the highest and a loud syllable (in the lab, four voices, three questions, three takes each: the last syllable 7 semitones up and 4-7 dB louder, «ко» 2-5 up). Now the rise peaks on the stressed syllable, as a Russian question does, and the syllables after it fall 2 semitones under the line's median and stay as loud as F5 made them; the stressed syllable is found among the vowels' loudness peaks, counted from the end (`intonation.nuclei`). A question whose last syllable is stressed («Ты ид+ёшь?»), or whose last word's stress is not known, rises to the end as before.
+
 - A word with a capital and its stress on the first vowel keeps the stress at 8 and 6 steps
 
   At 8 and 6 steps F5 misread «П+одгород» in 3 takes of 8 in the lab («подгорО́д», «подгО́род»), and «п+одгород» in the same line in none; at 10 steps both were right. A capital with the stress mark right after it now goes to F5 in lower case (`CAPITAL_STRESSED`); a mark further on («Порт+ал»), before a capital vowel and a word in capitals stay as they are.

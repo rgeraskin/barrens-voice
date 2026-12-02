@@ -1730,7 +1730,7 @@ class HighVoices(unittest.TestCase):
         from bv.intonation import shape
         for f0 in (520, 52):
             x, rate = self.voice(f0)
-            y = shape(x, rate, "Идёшь с н+ами?", {"yes_no_end_db": None})
+            y = shape(x, rate, "Ты ид+ёшь?", {"yes_no_end_db": None})
             self.assertAlmostEqual(self.f0(y, rate, 0.2, 0.6), f0, delta=f0 * 0.06)   # the body as it was
             self.assertGreater(self.f0(y, rate, 1.4, 1.55), f0 * 2 ** (5 / 12))        # the end well up
 
@@ -1748,6 +1748,54 @@ class HighVoices(unittest.TestCase):
         self.assertEqual(len(y), len(x))
         self.assertGreater(self.f0(y, rate, 0.1, 0.4), 150 * 2 ** (3 / 12))
         self.assertAlmostEqual(self.f0(y, rate, 1.3, 1.5), 150, delta=150 * 0.06)
+
+
+    def syllables(self, rate=24000):
+        """A line's body, then two syllables apart («к+опи»): «ко» 1.08-1.33 s, «пи» 1.43-1.60 s, 20 dB quieter (F5 lets it die away)."""
+        import numpy as np
+        x, _ = self.voice(150, seconds=1.7, rate=rate)
+        t = np.arange(len(x)) / rate
+        gain = np.zeros(len(x), dtype="float32")
+        for a, b, level in ((0.05, 1.0, 1.0), (1.08, 1.33, 1.0), (1.43, 1.6, 0.1)):
+            gain += level * ((t >= a) & (t < b)) * np.minimum(1, np.minimum(t - a, b - t) / 0.01)
+        return x * gain, rate
+
+    def test_the_syllables_are_found(self):
+        import parselmouth
+        from bv.intonation import nuclei
+        x, rate = self.syllables()
+        found = nuclei(parselmouth.Sound(x.astype("float64"), sampling_frequency=rate))
+        self.assertEqual(len(found), 3)                                              # the body, «ко», «пи»
+        (a1, p1, b1), (a2, p2, b2) = found[-2:]
+        self.assertTrue(1.0 <= a1 <= 1.1 and 1.08 < p1 < 1.33 and 1.3 <= b1 <= 1.45, found)
+        self.assertTrue(1.3 <= a2 <= 1.45 and 1.43 < p2 < 1.6 and 1.58 <= b2 <= 1.62, found)
+
+    def test_a_yes_no_question_rises_on_its_stressed_syllable(self):
+        # «Идёшь в Мёртвые к+опи?»: the rise went to the very end, «пи» the highest and (boosted) a loud syllable, and
+        # players heard «коп+и». Now up on «ко», down on «пи», «пи» as quiet as it was. Stressed last: up to the end
+        import numpy as np
+        from bv.intonation import shape
+        x, rate = self.syllables()
+        level = lambda s: 20 * np.log10(np.sqrt(np.mean(s ** 2)))
+        pi = slice(int(1.46 * rate), int(1.57 * rate))
+        y = shape(x, rate, "Идёшь в Мёртвые к+опи?")
+        self.assertGreater(self.f0(y, rate, 1.22, 1.31), 150 * 2 ** (5 / 12))          # «ко» up
+        self.assertLess(self.f0(y, rate, 1.47, 1.57), 150 * 2 ** (-1 / 12))            # «пи» under the median
+        self.assertAlmostEqual(self.f0(y, rate, 0.2, 0.8), 150, delta=150 * 0.06)      # the body as it was
+        self.assertLess(abs(level(y[pi]) - level(x[pi])), 1.0)                          # not made louder
+        y = shape(x, rate, "Ты ид+ёшь?")
+        self.assertGreater(self.f0(y, rate, 1.47, 1.58), 150 * 2 ** (4 / 12))          # the last syllable up
+        self.assertGreater(level(y[pi]) - level(x[pi]), 3.0)                            # and brought up
+
+
+class PostTonic(unittest.TestCase):
+    def test_syllables_after_the_stress_of_the_last_word(self):
+        from bv.intonation import post_tonic
+        cases = {"Идёшь в Мёртвые к+опи?": 1, "Есть хил в гр+уппу?": 1, "Ты ид+ёшь?": 0, "Пойдём?": 0,
+                 "Идём на +озеро?": 2, "Видел м+ощные?": 1, "Да?": 0, "Прив+ет. Идёшь в к+опи ?!": 1,
+                 "Идёшь в WC?": None, "Кто-нибудь?": None, "Мёртвые копи?": None, "": None}
+        for text, after in cases.items():
+            self.assertEqual(post_tonic(text), after, text)
 
 
 class SpeechSpanAndLastSyllable(unittest.TestCase):
