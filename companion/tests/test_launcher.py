@@ -1069,6 +1069,34 @@ class Update(unittest.TestCase):
             self.assertEqual(told, ["версия 0.4.1 не запускается, а вернуться не на что: прежней версии нет "
                                     "— установи Barrens Voice заново"])
 
+    def test_the_rollback_names_the_versions_as_the_window_does(self):
+        # two failed starts of a beta: back to the one before, said with the versions as the window shows them, and that the
+        # voice-over of the new version did not start (the launcher did: «Новая версия лаунчера» was wrong)
+        from types import SimpleNamespace
+        from unittest import mock
+        from bv import install, update
+        from bv.launcher import app
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for v in ("0.6.0b2", "0.6.0b3"):
+                make_version(root, v)
+            install.point_current(root, root / "app" / "0.6.0b2")
+            update.apply(root, "0.6.0b3")
+            said = []
+            win = SimpleNamespace(companion_started=1.0, companion_game=None, running_game=None, resident=False,
+                                  version="0.6.0b3", relaunch=lambda: said.append(("relaunch", "")),
+                                  say=lambda m, level="INFO": said.append((level, m)), game=lambda key: None,
+                                  companion=SimpleNamespace(state=dict, running=False), config={},
+                                  tray=SimpleNamespace(notify=lambda m: said.append(("tray", m))))
+            win.start_failed = lambda code: app.App.start_failed(win, code)
+            with mock.patch.object(app, "INSTALL_DIR", root), mock.patch.object(app.time, "monotonic", return_value=6.0):
+                for _ in range(2):
+                    app.App.companion_ended(win, 1)
+            self.assertIn(("ERROR", "версия 0.6.0 beta 3 не запускается — вернулся на 0.6.0 beta 2"), said)
+            self.assertIn(("tray", "Озвучка новой версии не запустилась, вернулся на 0.6.0 beta 2. Подробности — в журнале."),
+                          said)
+            self.assertEqual(install.current_version(root), "0.6.0b2")
+
     def test_switch_watched_from_before_it(self):
         # update.json is written before app\\current moves: a switch is never left unwatched, a failed one leaves
         # no watch, an error after it (the old link in use) does not undo it, a retry keeps the version before

@@ -98,6 +98,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A rollback says the voice-over of the new version did not start, with the versions as the window shows them
+
+  After two failed starts the tray said «Новая версия лаунчера не запустилась, вернулся на 0.6.0b2», and the log «версия 0.6.0b3 не запускается»: the launcher had started, the voice-over had not, and every other line says «0.6.0 beta 2». Now «Озвучка новой версии не запустилась, вернулся на 0.6.0 beta 2» and «версия 0.6.0 beta 3 не запускается — вернулся на 0.6.0 beta 2».
+
 - A name with an apostrophe gets one stress
 
   RUAccent stressed each part of «Мок'раша», «Вол'джин», «Ан'Кираж» («М+ок'р+аша»): now only its last mark stays - Warcraft's names mostly stress the part after the apostrophe (Zul'FARrak, Un'GOro, Vol'JIN). A single mark stays where it is, in the first part too («Др+ек'Тар»); a stress from the dictionary stays as it is. A part RUAccent wrote with «ё» («т+ёр'тал+ас» for «Тер'Талас») no longer costs the name its marks: words are matched with «ё» as «е».

@@ -406,8 +406,11 @@ class App:
             back = update.record_start(INSTALL_DIR, time.monotonic() - self.companion_started, self.start_failed(code),
                                        say=lambda message: self.say(message, "ERROR"))
             if back:
-                self.say(f"версия {self.version} не запускается — вернулся на {back}", "ERROR")
-                self.tray.notify(f"Новая версия лаунчера не запустилась, вернулся на {back}. "
+                # the versions as the window shows them; it is the voice-over of the new version that would not start, the
+                # launcher itself did
+                self.say(f"версия {display_version(self.version)} не запускается — вернулся на {display_version(back)}",
+                         "ERROR")
+                self.tray.notify(f"Озвучка новой версии не запустилась, вернулся на {display_version(back)}. "
                                  "Подробности — в журнале.")
                 self.relaunch()
                 return
