@@ -160,6 +160,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
   «ХУЕВО» was «хуёвО», «БУРГЕРЫ» «б+ургерЫ» - a capital inside a word: the stem's replacement is lower case, the ending was kept as typed.
 
+- A word with a capital and its stress on the first vowel keeps the stress at 8 and 6 steps
+
+  At 8 and 6 steps F5 misread «П+одгород» in 3 takes of 8 in the lab («подгорО́д», «подгО́род»), and «п+одгород» in the same line in none; at 10 steps both were right. A capital with the stress mark right after it now goes to F5 in lower case (`CAPITAL_STRESSED`); a mark further on («Порт+ал»), before a capital vowel and a word in capitals stay as they are.
+
 ## [0.5.0] - 2026-11-23
 
 ### Added

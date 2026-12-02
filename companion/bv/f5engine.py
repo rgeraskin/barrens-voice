@@ -155,6 +155,10 @@ PREFERRED = ("CUDAExecutionProvider", "DmlExecutionProvider")
 # our ONNX export of that model (10 steps; Hugging Face, CC BY-NC 4.0 as the model), downloaded into
 # the model cache at the first start unless the graphs are in models/f5-onnx or `f5_onnx_dir`
 ONNX_REPO = "rgeraskin/barrens-voice-f5-onnx"
+# a capital with the stress mark right after it, in a word written in lower case («П+одгород»): F5 gets it in lower
+# case. At 8 and 6 steps F5 misread «П+одгород» in 3 takes of 8 («подгорО́д», «подгО́род»), «п+одгород» in the same
+# line in none, nor «Порт+ал» with its mark further on (docs/verified.md, 02.12.2026). A word in capitals keeps them
+CAPITAL_STRESSED = re.compile(r"[А-ЯЁ](?=\+[а-яё])")
 
 
 TARGET_RMS = 0.08     # about -22 dBFS: every voice about as loud as the others
@@ -546,8 +550,9 @@ class F5Speaker:
     def spoken(self, text: str) -> str:
         """A line's text (the chat's pipeline done: __main__.speech_text) as F5 gets it: numbers to words first, so that
         RUAccent stresses the number words too ("шестн+адцать"; F5 left to itself put it on the first syllable in some
-        voices), then the stresses; a full stop at its end."""
-        text = self.accentor.accent(numbers_to_words(text))
+        voices), then the stresses; a full stop at its end. A capital with the stress mark right after it goes lower
+        case (CAPITAL_STRESSED)."""
+        text = CAPITAL_STRESSED.sub(lambda m: m.group().lower(), self.accentor.accent(numbers_to_words(text)))
         if text[-1:].isalnum() or text[-1:] == "+":
             text += "."
         return text

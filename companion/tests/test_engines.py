@@ -363,6 +363,15 @@ class F5SpeakerLoad(unittest.TestCase):
             loop.join(5)
         self.assertFalse([m for m in logged if "к синтезу" in m], logged)
 
+    def test_a_capital_right_before_a_stress_mark_goes_lower_case(self):
+        # F5 at 8 and 6 steps misread «П+одгород», not «п+одгород»: the capital before the mark goes lower case. A mark
+        # further on («Порт+ал», «Ст+оп»), before a capital vowel («+Эльфы») and a word in capitals («ОРД+А») stay
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            speaker, _ = self.speaker(Path(d), [])
+            speaker.accentor = types.SimpleNamespace(accent=lambda t: "Порт+ал в П+одгород, Д+а. +Эльфы, ОРД+А и Ст+оп")
+            self.assertEqual(speaker.spoken("строка"), "Порт+ал в п+одгород, д+а. +Эльфы, ОРД+А и Ст+оп.")
+
     def test_a_line_from_the_queue_to_the_player(self):
         import tempfile
 
