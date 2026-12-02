@@ -8,6 +8,68 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 >
 > Release dates are the GitHub release's publication date (UTC). Versions before 0.4.0 had no GitHub release: their date is the release commit's, and their tags were set later on those commits.
 
+## [0.7.0] - Unreleased
+
+### Added
+
+- A search in the dictionary
+
+  «Найти» over the «Словарь» tab's list (~1300 lines with CatChat's entries): the box scrolls to the place and highlights it, Enter or «Далее» the next one, «3 из 12» or «не найдено»; the case, ё/е and the stress marks not counted («копи» finds «к+опи»).
+
+- A blacklist: channel and yell lines with its words are not read
+
+  «Каналы и чтение» → «Чёрный список…»: words and phrases, one a line, a part of the line, the case and ё/е not counted; whispers, the guild, the group and one's own lines are always read. With «Прятать окно чата» such a line still shows the window (a repeat does not). A portal seller's advert was read 14 times an evening.
+
+- Repeats are not read
+
+  «Не читать повторы» (on): the same line of a player in the numbered channels and yells is read once - an advert sent at once to «Общий», «Торговля» and «Оборона» was read four times in 8 s - and again only 10 minutes after it was read (`repeatMinutes`).
+
+### Changed
+
+- A stretched word is read as typed normally
+
+  «нееееет», «спасииибаааа», «goooo», «МУуууууууу», «почеМУУУУ» went to the voice as typed (88 lines of 6637 in the logs): a letter three times or more in a row is one now, before the dictionary, so «спасибооо» is found as «спасибо»; a word of one letter keeps three («ммм»), a word pymorphy knows («длинношеее»), short Latin («www») and Roman numbers stay. A word in mixed case keeps its case as typed («почеМУ»).
+
+- Numbers: units, fractions, thousands, ordinals
+
+  «10 мин», «через 2 ч» are «десять минут», «через два часа» (was «десять мин»); «1.5к» «полторы тысячи», «3.5 к хп» «три тысячи пятьсот здоровья», «1.5 минуты» «полторы минуты», «до 1.5 мин» «до полутора минут» (was «один.пять»); «1к2» 1200; «10 000» one number (was «десять ноль»); «3ья» «третья», «в 90е» «в девяностые», «5м уровне» «пятом уровне»; a number with no noun after it takes the preposition's case: «за 1000» «за одну тысячу», «по 1» «по одному».
+
+- Roles after a search or a need are said as a sentence
+
+  «лф танк хил» is «ищу танка, хила»; «лф2м хил» «ищем ещё двоих хилов», «LF2M heal» the same; «нид сова» «нужна сова» (was «нужно сова»), «нид хилы» «нужны хилы»; «LFG BRD» «ищу группу в Глубины Чёрной горы»; «бфд» is BFD. Roles have their own forms (pymorphy takes «танк» for a thing); Latin roles are Russian only after LF, LFM, need.
+
+- More addon lines are not read with «Не читать сообщения аддонов»
+
+  A name of two or three Latin words before the colon («RestedXP Guides: Flying to…», «Deadly Boss Mods:»), Polestar, RXP, Questline, LittleWigs, Attune, Deathlog and more; a quest's progress with no addon name (a counter and a quest link in one line) and a damage meter's line («1. Имя 12.3K (45.2%)»).
+
+- «8)» after a word is a smile, said as «8-)» is
+
+  «перерос 8)» was «перерос восемь» (every «8)» after a word in the logs, 17.11-02.12, was a smile): now «…И улыбается.», unless the word before it is one a number follows («нас 8)», «сбор в 8)», «лвл 8)», «осталось 8)», a preposition, a number) or it closes a bracket («сбор сегодня (в 8)») - then as typed; after a word that ends a phrase («ура! 8)») it is a smile. «8))» a smile, «8)))» a laugh. Glued to a Russian word, «ещё8)» was «ещёвосемь»: the smile too, «лвл8)» a level.
+
+- A window shown for a line that is read stays up while it is read
+
+  With «Прятать окно чата» and «Показывать при…», a guild, group or whisper line showed its window for 10 s from its coming, and the window went before the voice had said it (six guild lines in 30 s, a long line in two parts, lines waiting for CatQuest). The addon keeps a clock of the program's queue: 9 signs a second for race voices and 14 for Windows voices at «Скорость» 100, the sound 2.5 and 0.7 s after a line comes (0.6.0b2-b3's logs); the window stays till the line's estimated end and 2 s more, 10 s at least, a minute at most.
+
+- «Что нового» closes with a button
+
+  «Закрыть окно» at the right end of the window's bottom row, a little apart from the changelog's «Копировать» and «Открыть»; the row's name «Изменения» goes (the line above says it) and the window is 620 wide (was 580), so the address keeps its room.
+
+### Removed
+
+- `f5_first_sentence` in config.json
+
+  A race voice's line of several sentences always starts with its first part (0.6.0's default); the key in an old config.json does nothing, and a bug report leaves it out (and `audio_wasapi`).
+
+### Fixed
+
+- Slang shouted in capitals is read as a word, not letter by letter
+
+  «ПРОДАМ СТАК РУДЫ» was «эс-тэ-а-к+а», «ДРОП» «дэ-эр-о-п+э»: a word in capitals pymorphy does not know that begins with two consonants was taken for an abbreviation. Two consonants a Russian word starts with («ст», «др», «тр», «пл», «шм»…), then a vowel, in a word of four letters or more are a syllable now; «ППС», «МВД», «ПТУ», «СМИ» are still spelt.
+
+- «РОГА» in capitals reads «р+ога», not «р+огА»
+
+  The rogue's entry was a regex that gave back the ending as typed; each form is an entry of its own now («рога», «рогу», «рогами»…).
+
 ## [0.6.0] - 2026-12-03
 
 ### Added
@@ -569,6 +631,7 @@ The first public release, and the first on GitHub: an installer, updates by them
 
   The addon sends the chat to a companion program on Windows, which reads it aloud with a voice of its own for every player — race voices (F5-TTS) or Windows voices — and a slang dictionary («WTS» — «продам», «дд» — «дамагер»).
 
+[0.7.0]: https://github.com/rgeraskin/barrens-voice/compare/v0.6.0...HEAD
 [0.6.0]: https://github.com/rgeraskin/barrens-voice/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/rgeraskin/barrens-voice/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/rgeraskin/barrens-voice/compare/v0.3.0...v0.4.0
