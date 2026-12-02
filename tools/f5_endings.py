@@ -6,10 +6,11 @@ the program gives them and longer, and per take the quiet after the speech and w
                                     the last `cut` (10) judged cut and `whole` (6) judged whole. The players' lines stay
                                     in that file: keep it out of the repository. --exact: a log from 0.6.0b3 on
                                     (every line has its «к синтезу»).
-  lab <cases.json> <out folder> [factors] [rate]   on the Windows machine, game and companion closed or with the player's OK:
+  lab <cases.json> <out folder> [factors] [rate] [steps]   on the Windows machine, game and companion closed or with the player's OK:
                                     each line at the program's length times each factor (1,1.25,1.5) of its speech;
                                     NN-xF.wav for the ear and results.json. One take each: why verdicts come, not rates.
-                                    `rate`: the addon's speed the player had (100; SavedVariables ["rate"]).
+                                    `rate`: the addon's speed the player had (100; SavedVariables ["rate"]);
+                                    `steps`: F5's (config.json's f5_steps when not given).
 
 lab reads bv from BV_CODE (an install's companion folder, only read), data from BV_DATA and its cache from BV_CACHE
 (copies: the speaker writes assignments.json and cache\\f5-steps), HF_HOME/HF_HUB_OFFLINE for the models. Over SSH an
@@ -153,7 +154,8 @@ def piece_heard(speaker, slot, case: dict, rate: int = 100) -> str:
     return max(pieces(speaker, slot, case["text"], case["name"], rate), key=lambda p: covered(case["heard"], p))
 
 
-def lab(cases_file: str, out: str, factors: tuple[float, ...] = (1.0, 1.25, 1.5), rate: int = 100) -> None:
+def lab(cases_file: str, out: str, factors: tuple[float, ...] = (1.0, 1.25, 1.5), rate: int = 100,
+        steps: int | None = None) -> None:
     """`rate`: the addon's speed («Скорость», 50..200) the player had - it is in no log line, so it is given here
     (SavedVariables BarrensVoice.lua, ["rate"]); every take's length is divided by it."""
     if os.environ.get("BV_SITE"):
@@ -167,6 +169,8 @@ def lab(cases_file: str, out: str, factors: tuple[float, ...] = (1.0, 1.25, 1.5)
     data = Path(os.environ["BV_DATA"])
     config = json.loads((data / "config.json").read_text(encoding="utf-8"))
     config.update(f5_end_check="silence", log_details=False)
+    if steps:
+        config["f5_steps"] = steps                       # its model made in BV_CACHE's f5-steps (a copy, see above)
     speaker = f5engine.F5Speaker(config, lambda m: print(m, flush=True), data)
     speaker._load()
     checker = OnnxChecker(print, f5engine.provider(config))
@@ -212,6 +216,6 @@ if __name__ == "__main__":
         print(f"{len(picked)} lines")
     elif command == "lab":
         lab(args[0], args[1], tuple(float(f) for f in args[2].split(",")) if len(args) > 2 else (1.0, 1.25, 1.5),
-            int(args[3]) if len(args) > 3 else 100)
+            int(args[3]) if len(args) > 3 else 100, int(args[4]) if len(args) > 4 else None)
     else:
         raise SystemExit(__doc__)
