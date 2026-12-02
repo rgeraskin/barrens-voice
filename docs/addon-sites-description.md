@@ -128,7 +128,9 @@ Russian is the only language so far: if you would like it in yours, help is welc
 
 ### Голоса
 
-Если голоса рас на твоём компьютере звучат плохо или тормозят — можно включить голоса Windows. Однако звучат они механически, а из русских в Windows по умолчанию обычно есть только Ирина.
+Если игра подтормаживает, пока голос расы готовит строку, — в настройках лаунчера выбери «Голоса рас: Скорость»: строка готовится быстрее, на видеокартах не NVIDIA заминок меньше, а звучит почти так же.
+
+Если игра всё равно тормозит или голоса рас звучат плохо — можно включить голоса Windows. Однако звучат они механически, а из русских в Windows по умолчанию обычно есть только Ирина.
 
 Для разнообразия можно поставить [RHVoice](https://rhvoice.su/voices/), [Silero](https://github.com/snakers4/silero-models/releases?q=SAPI) или голоса Edge через [NaturalVoiceSAPIAdapter](https://github.com/gexgd0419/NaturalVoiceSAPIAdapter) (онлайн-голоса Microsoft).
 
