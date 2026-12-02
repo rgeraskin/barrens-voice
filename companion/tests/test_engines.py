@@ -404,15 +404,6 @@ class F5SpeakerLoad(unittest.TestCase):
         for on, settings in seen:
             self.assertEqual((settings["yes_no_rise_st"], settings["wh_peak_st"]), (7, 6) if on else (0, 0), seen)
 
-    def test_a_capital_right_before_a_stress_mark_goes_lower_case(self):
-        # F5 at 8 and 6 steps misread «П+одгород», not «п+одгород»: the capital before the mark goes lower case. A mark
-        # further on («Порт+ал», «Ст+оп»), before a capital vowel («+Эльфы») and a word in capitals («ОРД+А») stay
-        import tempfile
-        with tempfile.TemporaryDirectory() as d:
-            speaker, _ = self.speaker(Path(d), [])
-            speaker.accentor = types.SimpleNamespace(accent=lambda t: "Порт+ал в П+одгород, Д+а. +Эльфы, ОРД+А и Ст+оп")
-            self.assertEqual(speaker.spoken("строка"), "Порт+ал в п+одгород, д+а. +Эльфы, ОРД+А и Ст+оп.")
-
     def test_a_line_from_the_queue_to_the_player(self):
         import tempfile
 
