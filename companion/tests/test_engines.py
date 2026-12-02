@@ -452,8 +452,9 @@ class F5SpeakerLoad(unittest.TestCase):
         self.assertEqual(played, [(b"RIFF", 0)])
 
     def test_the_first_sentence_plays_while_the_rest_is_made(self):
-        # f5_first_sentence (on by default): the first sentence goes to the player made on its own, with the short gap
-        # for its tail, the rest after it as one; its arrival goes with it for the log's «до звука». Off: one piece
+        # the first sentence goes to the player made on its own, with the short gap for its tail, the rest after it as
+        # one; its arrival goes with it for the log's «до звука». 0.6.0's f5_first_sentence false in an old config.json
+        # does nothing: the same two parts
         import tempfile
         import time
 
@@ -489,7 +490,8 @@ class F5SpeakerLoad(unittest.TestCase):
             played.clear()
             with tempfile.TemporaryDirectory() as d:
                 speaker, _ = self.speaker(Path(d), [self.voice(Path(d))], Onnx(), Player())
-                speaker.config["f5_first_sentence"] = first
+                if not first:
+                    speaker.config["f5_first_sentence"] = False
                 loop = threading.Thread(target=speaker._synth_loop)
                 loop.start()
                 self.assertTrue(speaker.ready.wait(5))
@@ -499,22 +501,18 @@ class F5SpeakerLoad(unittest.TestCase):
                 loop.join(5)
             self.assertLess(line.received, time.monotonic())
             self.assertEqual(made[1:], ["Привет.", "Кт+о в рейд?", "Идём."])           # each group made once
-            if first:
-                self.assertEqual(played, [line.received, None])
-                self.assertEqual(tails, [f5engine.GAP, f5engine.TAIL])                  # the part's tail: the gap
-                # whose line and how it starts, each part with its number: the kept sound found by it (log_details)
-                self.assertEqual(labels[-2:], ["Громмаш: Привет. Кто в рейд? Идём (1/2)",
-                                               "Громмаш: Привет. Кто в рейд? Идём (2/2)"])
-            else:
-                self.assertEqual(played, [line.received])
-                self.assertEqual(tails, [f5engine.TAIL])
+            self.assertEqual(played, [line.received, None])
+            self.assertEqual(tails, [f5engine.GAP, f5engine.TAIL])                      # the part's tail: the gap
+            # whose line and how it starts, each part with its number: the kept sound found by it (log_details)
+            self.assertEqual(labels[-2:], ["Громмаш: Привет. Кто в рейд? Идём (1/2)",
+                                           "Громмаш: Привет. Кто в рейд? Идём (2/2)"])
         # a line longer than f5_part_seconds: cut at its commas, each piece its own part, the gap between
         tails.clear()
         made.clear()
         played.clear()
         with tempfile.TemporaryDirectory() as d:
             speaker, _ = self.speaker(Path(d), [self.voice(Path(d))], Onnx(), Player())
-            speaker.config.update(f5_first_sentence=False, f5_part_seconds=4)
+            speaker.config.update(f5_part_seconds=4)
             speaker.duration = lambda slot, text, rate, character="": speaker.ref_seconds[slot.id] + len(text.split())
             loop = threading.Thread(target=speaker._synth_loop)
             loop.start()
@@ -532,7 +530,7 @@ class F5SpeakerLoad(unittest.TestCase):
         made.clear()
         with tempfile.TemporaryDirectory() as d:
             speaker, _ = self.speaker(Path(d), [self.voice(Path(d))], Onnx(), Player())
-            speaker.config.update(f5_first_sentence=False, f5_part_seconds=3)
+            speaker.config.update(f5_part_seconds=3)
             speaker.duration = lambda slot, text, rate, character="": (
                 speaker.ref_seconds[slot.id] + len(text.split()) * 100 / rate * (1 if character == "Громмаш" else 3))
             loop = threading.Thread(target=speaker._synth_loop)

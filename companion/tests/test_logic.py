@@ -2665,7 +2665,7 @@ class LiveVolume(unittest.TestCase):
         from bv import audio
         from bv.__main__ import DEFAULT_CONFIG
         self.assertNotIn("audio_wasapi", DEFAULT_CONFIG)
-        self.assertIs(DEFAULT_CONFIG["f5_first_sentence"], True)
+        self.assertNotIn("f5_first_sentence", DEFAULT_CONFIG)        # always: the old path, one piece, is gone
         base = self.FakeSD
 
         class SD(base):

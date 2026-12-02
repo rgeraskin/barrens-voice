@@ -113,7 +113,7 @@ def _even(words: list[str], seconds, limit: float) -> list[str]:
 
 
 def first_and_rest(text: str) -> list[str]:
-    """`text` as its first part and the rest (config.json `f5_first_sentence`: the first plays while the rest is made),
+    """`text` as its first part and the rest (render(): the first plays while the rest is made),
     cut where it pays: where the line's groups part anyway (a question after statements, sentence_groups - no extra F5
     call), else after its first sentence when it and the rest have FIRST_WORDS words each. Each F5 call carries the
     reference's seconds, so «привет. го в данж» (the addon's full stop for a smiley) or «ну. не знаю» cut in two
@@ -564,15 +564,16 @@ class F5Speaker:
     def render(self, slot, text: str, rate: int = 100, character: str = "", gain_db: float = 0.0,
                stopped=lambda: False):
         """`text` (spoken()) in `slot`'s voice as the game plays it, part by part as each is made - the program's lines
-        and the voice lab's test lines alike: the first sentence on its own while the rest is made (`f5_first_sentence`,
-        on), a part longer than `f5_part_seconds` cut (within()), each part's statements and questions made separately
-        (a question with its intonation, `shape`) with GAP between, each take checked for a cut ending (_synth). Yields
-        (index, parts, WAV at full loudness - the player applies the volume -, seconds of sound); a part's tail is GAP
-        when another follows. `stopped()` is asked after each piece: true, and nothing more is made or yielded."""
+        and the voice lab's test lines alike: the first sentence on its own while the rest is made (first_and_rest;
+        0.6.0's `f5_first_sentence` in config.json does nothing), a part longer than `f5_part_seconds` cut (within()),
+        each part's statements and questions made separately (a question with its intonation, `shape`) with GAP between,
+        each take checked for a cut ending (_synth). Yields (index, parts, WAV at full loudness - the player applies the
+        volume -, seconds of sound); a part's tail is GAP when another follows. `stopped()` is asked after each piece:
+        true, and nothing more is made or yielded."""
         import numpy as np
         if not any(ch.isalnum() for ch in text):
             return                                  # nothing to say (empty, «???», «)»): no F5 call, whatever the setting
-        parts = first_and_rest(text) if self.config.get("f5_first_sentence", True) else [text]
+        parts = first_and_rest(text)
         ref, limit = self.ref_seconds[slot.id], self.config.get("f5_part_seconds", PART_SECONDS)
         parts = [piece for part in parts
                  for piece in within(part, lambda t: self.duration(slot, t, rate, character) - ref, limit)]

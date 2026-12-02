@@ -996,8 +996,8 @@ class LabRuns(unittest.TestCase):
             with mock.patch.object(f5engine, "model_dir", lambda *a: out), \
                     mock.patch("huggingface_hub.hf_hub_download", lambda *a, **k: str(out / "vocab.txt")), \
                     mock.patch.object(f5onnx, "F5Onnx", Onnx), mock.patch("bv.text.Accentor", Accent):
-                # with the first sentence apart off too: nothing to say is render()'s own check
-                voicelab.speak(dict(DEFAULT_CONFIG, f5_first_sentence=False), out, out,
+                # nothing to say is render()'s own check
+                voicelab.speak(dict(DEFAULT_CONFIG), out, out,
                                {"orc-male": (clip, "Мне это не по силам.", 2.0, [])}, ")", self.logged.append)
             self.assertEqual(made, [])
             self.assertFalse((out / "orc-male" / "test.wav").exists())

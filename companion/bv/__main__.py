@@ -44,8 +44,6 @@ DEFAULT_CONFIG = {
     "f5_end_check": "silence",
     # F5's steps a line (the launcher's settings): 10 as exported; 8 or 6 - sooner, the card freed sooner (f5_schedule)
     "f5_steps": 10,
-    # the first sentence of a line plays while the rest is made (f5engine.first_and_rest); a test, out of the launcher
-    "f5_first_sentence": True,
     "f5_part_seconds": 15.0,
     # slow voices drawn toward the bank's faster quarter (quantile) by this share, at most this many
     # times faster; each character's own tempo within this share either way (f5engine.line_seconds)

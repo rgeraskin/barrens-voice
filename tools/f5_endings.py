@@ -142,7 +142,7 @@ def pieces(speaker, slot, text: str, character: str, rate: int = 100) -> list[st
     f5_part_seconds, sentence groups."""
     from bv import f5engine
     config = speaker.config
-    parts = f5engine.first_and_rest(text) if config.get("f5_first_sentence", True) else [text]
+    parts = f5engine.first_and_rest(text)
     ref, limit = speaker.ref_seconds[slot.id], config.get("f5_part_seconds", f5engine.PART_SECONDS)
     parts = [p for part in parts
              for p in f5engine.within(part, lambda t: speaker.duration(slot, t, rate, character) - ref, limit)]
