@@ -98,6 +98,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The chat no longer starts a word in CatQuest's pause between quests taken in a row
+
+  With «Ждать озвучку CatQuest/Wayfarer» the chat went on the moment the voice-over fell silent, and CatQuest pauses for a moment between the quests it reads one after another: the chat line began again, said a few letters or a word, and was cut by the next quest. Now the chat waits two seconds of silence after a quest or a story first (`QUIET_AFTER`); a quest that starts meanwhile keeps it waiting. An NPC's line has no such tail. A chain of quests is one pause now, so the addon says «pause» again every 30 s while it lasts, and the program counts its own 90 s limit from the last one: a chain longer than that no longer lets the cut line play over the third quest.
+
 - A rollback says the voice-over of the new version did not start, with the versions as the window shows them
 
   After two failed starts the tray said «Новая версия лаунчера не запустилась, вернулся на 0.6.0b2», and the log «версия 0.6.0b3 не запускается»: the launcher had started, the voice-over had not, and every other line says «0.6.0 beta 2». Now «Озвучка новой версии не запустилась, вернулся на 0.6.0 beta 2» and «версия 0.6.0 beta 3 не запускается — вернулся на 0.6.0 beta 2».

@@ -286,8 +286,10 @@ class Player(threading.Thread):
 
     def pause(self) -> bool:
         """Hold the lines (CatQuest speaks): the one being played is cut, to be played again from its
-        start on resume(). False if already paused."""
+        start on resume(). False if already paused - then the pause counts from now: the addon says «pause» again
+        while a chain of quests goes on, so PAUSE_MAX is from the last word, not from the first quest."""
         if not self.running.is_set():
+            self.paused_at = time.monotonic()
             return False
         self.paused_at = time.monotonic()
         self.running.clear()

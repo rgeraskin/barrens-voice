@@ -95,9 +95,28 @@ local function QuestVoiceSpeaking()
         or WayfarerBarkSpeaking() ~= nil
 end
 
---- Send the waiting chat lines once CatQuest is silent; drop those that waited too long.
+-- Seconds of silence after a quest before the chat speaks again. CatQuest pauses for a moment between the quests it
+-- reads one after another: the chat started its line in that pause, said a word and was cut by the next quest (the
+-- player, 01.12.2026). Only after a quest or a story (the voice-overs' queues): an NPC's line has no tail - where the
+-- cries come often, a long chat line would get even less room.
+local QUIET_AFTER = 2
+local lastSpoke
+
+--- Whether the chat waits: a quest voice-over speaks, a quest or story ended less than QUIET_AFTER seconds ago (as last
+--- seen: the checks run every 0.25 s). A clock behind that time (a test's) holds nothing.
+local function QuestVoiceBusy()
+    if CatQuestSpeaking() or WayfarerSpeaking() then
+        lastSpoke = GetTime()
+        return true
+    end
+    if QuestVoiceSpeaking() then return true end
+    local quiet = lastSpoke and GetTime() - lastSpoke
+    return quiet ~= nil and quiet >= 0 and quiet < QUIET_AFTER
+end
+
+--- Send the waiting chat lines once CatQuest has been silent QUIET_AFTER seconds; drop those that waited too long.
 function ns.ReleaseHeld()
-    if QuestVoiceSpeaking() and ns.db.waitForCatQuest ~= false then
+    if QuestVoiceBusy() and ns.db.waitForCatQuest ~= false then
         local now, kept = GetTime(), {}
         for _, h in ipairs(held) do
             if now - h.at <= HOLD_MAX then kept[#kept + 1] = h end
@@ -164,18 +183,29 @@ end
 -- from its start once it is silent, then the queue goes on. nil at first: the first check tells the
 -- program the state either way (a /reload during a pause must not leave it paused).
 local pausedForCatQuest
+-- A chain of quests is one pause with no frame inside it, and the program ends a pause by itself after 90 s
+-- (audio.PAUSE_MAX): «pause» again every PAUSE_AGAIN seconds while it lasts, and the program counts from the last one.
+local PAUSE_AGAIN = 30
+local pauseSentAt
 
 --- Every 0.25 s: pause or resume the program with the quest voice-overs' speech; the debug notes.
 function ns.WatchCatQuest()
-    local speaking = ns.db.enabled and ns.db.waitForCatQuest ~= false and QuestVoiceSpeaking() or false
+    local speaking = ns.db.enabled and ns.db.waitForCatQuest ~= false and QuestVoiceBusy() or false
     if speaking ~= pausedForCatQuest then
         pausedForCatQuest = speaking
+        pauseSentAt = speaking and GetTime() or nil
         ns.Strip.PushFirst(ns.ServiceFrame(speaking and "pause" or "resume", ns.LineOptions(), "-"))
+    elseif speaking and pauseSentAt and GetTime() - pauseSentAt >= PAUSE_AGAIN then
+        pauseSentAt = GetTime()
+        ns.Strip.PushFirst(ns.ServiceFrame("pause", ns.LineOptions(), "-"))
     end
     if not ns.db.debug then voiceSeen = nil; return end
     local now = QuestVoiceState()
     if now ~= voiceSeen then
-        if voiceSeen ~= nil or now ~= "" then ns.Diag(now == "" and "CatQuest и Wayfarer замолчали" or now) end
+        if voiceSeen ~= nil or now ~= "" then
+            ns.Diag(now == "" and ("CatQuest и Wayfarer замолчали" .. (speaking and (" — чат ждёт ещё %d с"):format(QUIET_AFTER)
+                or "")) or now)
+        end
         voiceSeen = now
     end
 end
@@ -190,7 +220,7 @@ end
 --- the addon is off: the strip takes nothing then, and a held line would wait for the next /bv on.
 function ns.Deliver(payload)
     if not ns.db.enabled then return end
-    if ns.db.waitForCatQuest == false or (#held == 0 and not QuestVoiceSpeaking()) then
+    if ns.db.waitForCatQuest == false or (#held == 0 and not QuestVoiceBusy()) then
         ns.Strip.Push(payload)
         return
     end

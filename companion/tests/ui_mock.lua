@@ -835,9 +835,23 @@ assert(#first == 2, "a pause is sent once")
 ns.Send("party", "Вася-Степи", "Orc", 2, "WARRIOR", "", "в очередь")
 assert(sent[2]:find("строка ждёт озвучку CatQuest/Wayfarer", 1, true), sent[2] or "nothing")
 CatQuestCore.state = { playing = false }
+clock = 302                     -- silent for 1 s: a pause between the quests it reads in a row, the chat still waits
+ns.WatchCatQuest()              -- (01.12.2026: in that pause the chat said a word and was cut by the next quest)
+ns.ReleaseHeld()
+assert(sent[3]:find("CatQuest и Wayfarer замолчали — чат ждёт ещё 2 с", 1, true) and #sent == 3, tostring(sent[4]))
+assert(#first == 2, "no resume within QUIET_AFTER")
+ns.db.debug = false             -- the next quest starts in that pause: still paused, nothing sent either way
+CatQuestCore.state = { playing = true, source = "pack", startedAt = 302.5, duration = 20 }
+clock = 302.5
 ns.WatchCatQuest()
 ns.ReleaseHeld()
-assert(sent[3]:find("CatQuest и Wayfarer замолчали", 1, true) and sent[4]:find("в очередь", 1, true), tostring(sent[3]))
+assert(#first == 2 and #sent == 3, "the next quest in the pause: no resume, no second pause, the line still held")
+CatQuestCore.state = { playing = false }
+ns.db.debug = true
+clock = 305                     -- 2.5 s since it was last heard: the program goes on, the held line goes
+ns.WatchCatQuest()
+ns.ReleaseHeld()
+assert(sent[4] and sent[4]:find("в очередь", 1, true), tostring(sent[4]))
 assert(#first == 3 and first[3]:find("^resume\31"), "CatQuest silent: the program goes on")
 ns.Skip("свои сообщения выключены", "Вася-Степи", "|cff00ff00привет|r")
 assert(sent[5]:find("не отправлено (свои сообщения выключены): Вася: привет", 1, true), sent[5])
@@ -860,6 +874,7 @@ WayfarerRU.Queue.items[1] = { waiting = true, sound = { duration = 9 } }        
 ns.ReleaseHeld()
 assert(#sent == 0, "held while Wayfarer is about to speak")
 WayfarerRU.Queue.paused = true
+clock = 402.5                                     -- QUIET_AFTER since it was last heard: the chat goes on
 ns.ReleaseHeld()
 assert(#sent == 1 and sent[1]:find("во время квеста"), "Wayfarer paused by the player: the chat goes on")
 WayfarerRU.Queue.paused = false
@@ -867,6 +882,7 @@ WayfarerRU.Queue.items[1] = { handle = 8, startedAt = 400, sound = { duration = 
 ns.Send("party", "Вася-Степи", "Orc", 2, "WARRIOR", "", "под радио")
 assert(#sent == 1, "held while its radio story plays")
 WayfarerRU.Queue.items = {}
+clock = 405
 ns.ReleaseHeld()
 assert(#sent == 2 and sent[2]:find("под радио"), "the radio over: the held line goes")
 WayfarerRU.Queue.items[1] = { handle = 9, startedAt = 380, sound = { duration = 10 }, zone = "Элвиннский лес" }
@@ -879,6 +895,7 @@ ns.WatchCatQuest()
 assert(#first == 1 and first[1]:find("^pause\31"), "Wayfarer speaks: the program pauses")
 assert(sent[#sent]:find("Wayfarer играет: лор места, 30 с — чат ждёт", 1, true), sent[#sent])
 WayfarerRU.Queue.items = {}
+clock = 407.5
 ns.WatchCatQuest()
 assert(#first == 2 and first[2]:find("^resume\31"), "Wayfarer silent: the program goes on")
 -- «Ждать озвучку CatQuest/Wayfarer» off (2026-11-20: «чат ждёт» in the debug while the chat went on): the debug says
@@ -894,7 +911,7 @@ do
     assert(#first == 2, "no pause with the check off")
     WayfarerRU.Queue.items = {}
     CatQuestCore = { state = { playing = true, source = "pack", startedAt = 400, duration = 34 },
-                     WorldQueue = { Current = function() return { ends = 403 } end } }
+                     WorldQueue = { Current = function() return { ends = clock + 3 } end } }
     ns.WatchCatQuest()
     assert(noted():find("CatQuest играет: pack, 34 с" .. OFF, 1, true)
         and noted():find("CatQuest: голос мира, ещё 3 с" .. OFF, 1, true) and not noted():find("чат ждёт", 1, true),
@@ -905,6 +922,7 @@ do
         and noted():find("голос мира, ещё 3 с — чат ждёт", 1, true), noted())
     assert(#first == 3 and first[3]:find("^pause\31"), "the check on: the pause")
     CatQuestCore = nil
+    clock = clock + 2.5
     ns.WatchCatQuest()
     assert(#first == 4 and first[4]:find("^resume\31"))
 end
@@ -924,7 +942,10 @@ ns.Send("party", "Вася-Степи", "Orc", 2, "WARRIOR", "", "под гол�
 assert(#sent == 0, "held while CatQuest voices an NPC")
 ns.WatchCatQuest()
 assert(#first == 1 and first[1]:find("^pause\31"), "the line being read pauses for it")
-clock = 503.5
+clock = 502.9                                     -- still speaking, seen so just before its end
+ns.WatchCatQuest()
+assert(#first == 1, "paused while it plays")
+clock = 503.1                                     -- an NPC's line has no QUIET_AFTER tail: the chat goes on at once
 ns.ReleaseHeld()
 ns.WatchCatQuest()
 assert(#sent == 1 and sent[1]:find("под голос мира") and first[2]:find("^resume\31"), "its line over: the chat goes on")
@@ -961,6 +982,7 @@ bark(true, "chatty", 5)
 ns.Send("party", "Вася-Степи", "Orc", 2, "WARRIOR", "", "под болтуна")
 assert(#sent == 4, "a chatty mob's line holds too")
 barks:Stop()
+clock = 612.5
 ns.ReleaseHeld()
 assert(#sent == 5 and sent[5]:find("под болтуна"), "Wayfarer stopped it (a quest begins): the chat goes on")
 ns.WatchCatQuest()
@@ -978,6 +1000,7 @@ ns.SetEnabled(true)
 print = print0
 CatQuestCore = nil
 sent = {}
+clock = clock + 2.5                           -- past QUIET_AFTER: a line still held would go now
 ns.ReleaseHeld()
 assert(#sent == 0, "nothing held over /bv off: " .. tostring(sent[1]))
 -- with the addon off the strip takes nothing: what asks the companion says it is off, not its usual
@@ -1008,6 +1031,32 @@ do
     for _, p in ipairs(pushed) do if p:find("^reset\31") then reset = reset + 1 end end
     assert(reset == 1 and ns.db.resetVoices == nil, "the reset goes at /bv on, once: " .. reset)
     ns.Strip.Push, ns.Strip.PushFirst, ns.Strip.PushNow = push0, first0, now0
+end
+do  -- a chain of quests is one pause: «pause» again every 30 s, so the program's own 90 s count from the last one;
+    -- a line that comes in the 2 s after a quest waits too (ns.Deliver)
+    local pushed, chat = {}, {}
+    local first0, push0 = ns.Strip.PushFirst, ns.Strip.Push
+    ns.Strip.PushFirst = function(p) pushed[#pushed + 1] = p end
+    ns.Strip.Push = function(p) chat[#chat + 1] = p end
+    clock = 2000
+    CatQuestCore = { state = { playing = true, startedAt = 2000, duration = 200 } }
+    ns.WatchCatQuest()
+    assert(#pushed == 1 and pushed[1]:find("^pause\31"), "the chain begins: a pause")
+    clock = 2020; ns.WatchCatQuest()
+    assert(#pushed == 1, "not again before 30 s")
+    clock = 2031; ns.WatchCatQuest()
+    assert(#pushed == 2 and pushed[2]:find("^pause\31"), "30 s on: «pause» again")
+    clock = 2050; ns.WatchCatQuest()
+    assert(#pushed == 2, "the next one 30 s after that")
+    CatQuestCore.state = { playing = false }
+    clock = 2051
+    ns.Send("party", "Вася-Степи", "Orc", 2, "WARRIOR", "", "в хвосте")
+    assert(#chat == 0, "a line inside the 2 s after a quest waits")
+    clock = 2053.5
+    ns.WatchCatQuest(); ns.ReleaseHeld()
+    assert(#chat == 1 and chat[1]:find("в хвосте") and pushed[3]:find("^resume\31"), "then the resume and the line")
+    CatQuestCore = nil
+    ns.Strip.PushFirst, ns.Strip.Push = first0, push0
 end
 GetTime = function() return 0 end
 print("catquest ok")

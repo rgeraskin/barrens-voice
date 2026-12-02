@@ -1930,6 +1930,18 @@ class PauseForCatQuest(unittest.TestCase):
             time.sleep(0.8)
             self.assertEqual(played, [b"A", b"A", b"B", b"C"])
 
+    def test_a_pause_said_again_counts_from_then(self):
+        # a chain of quests: the addon says «pause» again every 30 s, and PAUSE_MAX counts from the last one
+        from bv import audio
+        played, fake = fake_out()
+        p = audio.Player(8, out=fake)
+        self.assertTrue(p.pause())
+        p.paused_at -= 80                                # 80 s into the chain
+        before = p.paused_at
+        self.assertFalse(p.pause())                      # already paused: not news...
+        self.assertGreater(p.paused_at, before + 79)     # ... but the clock starts again
+        self.assertTrue(p.resume())
+
     def test_a_pause_without_resume_ends_by_itself(self):
         import tempfile
         import time
