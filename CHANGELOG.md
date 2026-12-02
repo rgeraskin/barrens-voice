@@ -100,6 +100,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
   «по чем» typed apart as «почём» (a price): it was read «по чем». One word, «почем», had its «ё» already.
 
+  PvE and ПВЕ as «пэвэ+е», PvP and ПВП as «пэв+э п+э», as a player chose by ear: PvE was spelt «пэ-вэ-й+е». Neither is declined («для пвп», «в пве»); «пвпшник», «пвпшер» stay as they were. ВК and VK (VKontakte) as «вэк+а», not declined either («в вк», «из вк»).
+
   A Roman number II to IV or VI to VIII after a Russian word - a rank in an enchant's or an item's name («ловкость IV») - as a word («чет+ыре»): F5 read the Latin letters. In capitals only; «I» stays (it is the English «I» too), and «V» (a key: «жми V»).
 
 - A question is said as F5 says it: the question intonation is off
