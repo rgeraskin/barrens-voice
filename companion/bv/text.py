@@ -14,6 +14,44 @@ NAME_WORD = re.compile(r"[\w+]+(?:'[\w+]+)*")
 # an apostrophe inside a word typed as "’", "‘", "`", "´" or "ʼ" («Мок`раша», «Зул’Фаррак»): RUAccent stressed no part of
 # such a word, and the dictionary's keys are written with "'"
 APOSTROPHE = re.compile(r"(?<=[^\W\d_])[’‘`´ʼ](?=[^\W\d_])")
+# a letter typed three times or more in a row («нееееет», «спасииибаааа», «goooo»), see `unstretch`
+STRETCHED = re.compile(r"([^\W\d_])\1{2,}", re.IGNORECASE)
+LETTER_RUN = re.compile(r"[^\W\d_]+")
+TRIPLE_WORDS = ("змееед",)       # three letters in a row by right that pymorphy does not know («длинношеее» it does)
+
+
+def unstretch(text: str, known=None) -> str:
+    """Stretched words as typed normally: a letter three times or more in a row is one («нееееет» - «нет»,
+    «спасииибаааа» - «спасиба», «goooo» - «go»), so the dictionary finds them and the voice does not stumble on them;
+    two where that makes a word pymorphy or the dictionary (`known`, dictionary.Dictionary.knows, stems too) knows and
+    one does not («сооообщение» - «сообщение», «зоооопарк» - «зоопарк», «nooob» - «noob»). A word of one letter only
+    keeps three («ммммм» - «ммм», «эээээ» - «эээ»); a word known as typed - by pymorphy or an entry of its own, not a
+    stem - stays («длинношеее»), and a Roman number («VIII»).
+    Laughter («ахахах», «хахаха») has no letter thrice in a row and is left to the addon."""
+    morph = None
+
+    def knows(word: str, stems: bool = True) -> bool:
+        return bool((morph is not None and morph.word_is_known(word.lower())) or (known and known(word, stems)))
+
+    def word(m):
+        nonlocal morph
+        w = m.group()
+        if not STRETCHED.search(w):
+            return w
+        low = w.lower()
+        if len(set(low)) == 1:
+            return w[:3]
+        if low.startswith(TRIPLE_WORDS) or set(w) <= set("IVXLCDM"):
+            return w                                   # «змееед», a Roman number («ловкость VIII»)
+        morph = analyzer()
+        if knows(w, stems=False):                      # a stem («баф*») takes «бафффф» too: not as typed
+            return w
+        one = STRETCHED.sub(lambda r: r.group()[0], w)
+        two = STRETCHED.sub(lambda r: r.group()[:2], w)
+        return two if knows(two) and not knows(one) else one
+    return LETTER_RUN.sub(word, text)
+
+
 CYRILLIC = re.compile(r"[а-яёА-ЯЁ]")
 NUMBER = re.compile(r"\d+")
 

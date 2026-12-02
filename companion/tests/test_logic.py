@@ -945,6 +945,21 @@ class Pipeline(unittest.TestCase):
                     "скачки по хп": "скачк+и по здоровью", "скачки по урону": "скачк+и по урону",
                     "скачки по патчу": "ск+ачки по патчу"})
 
+
+    def test_stretched_words_as_typed_normally(self):
+        # a letter three times or more in a row is one, before the dictionary (88 lines of 6637 in the logs had one)
+        self.check({"нееееет": "нет", "ооооочень круто": "очень круто", "Дааа": "Да", "мууу": "му",
+                    "спасииибаааа": "спасиба", "из муууууулгора": "из М+улгора", "goooo": "go",
+                    "ммммм": "ммм", "эээээ": "эээ", "ааааааа": "ааа",          # one letter only: three
+                    "даа": "даа", "ссора": "ссора", "www": "www", "ахахах": "ахахах", "хахаха": "хахаха",
+                    "кривошеее": "кривошеее", "змееед": "змееед", "ловкость VIII": "ловкость в+осемь",
+                    # two letters where that is a word pymorphy or the dictionary knows and one is not; the case kept
+                    "сооообщение": "сообщение", "зоооопарк": "зоопарк", "длиннный": "длинный", "класссс": "класс",
+                    "суббббота": "суббота", "nooob": "н+уб", "Оооочень": "Очень", "неее": "не",
+                    # a word that only starts with a stem is no word as typed: «бафффф» is unstretched, then the stem
+                    "бафффф": "б+аф", "хилерррр": "х+илер", "дебафффф": "деб+аф",
+                    "из зулфарррака": "из Зул'Фарр+ака"})                      # two letters: a stem («зулфаррак*») knows them
+
     def test_roga_is_a_rogue(self):
         self.check({"нужна рога в рейд": "нужна р+ога в рейд", "для роги": "для р+оги", "с рогой": "с р+огой",
                     "рогу дали": "р+огу дали", "две роги": "две р+оги", "рогами": "р+огами",

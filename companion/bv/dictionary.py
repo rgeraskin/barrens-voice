@@ -403,6 +403,11 @@ class Dictionary:
 
     # --- applying ----------------------------------------------------------------------------
 
+    def knows(self, word: str, stems: bool = True) -> bool:
+        """Whether `word` is an entry of its own («noob», «loot») or, with `stems`, takes a stem («бафнуть»): a word, not
+        a typo."""
+        word = norm(word)
+        return word in self.exact or (stems and any(word.startswith(stem) for stem, _ in self.stems))
     def apply_words(self, text: str) -> str:
         """`text` with the dictionary's words, phrases (longest first) and stems replaced. A
         replacement is marked (\\x02...\\x03) to be declined after a preposition - unless it took
