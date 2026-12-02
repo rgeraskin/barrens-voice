@@ -408,13 +408,33 @@ class Dictionary:
         a typo."""
         word = norm(word)
         return word in self.exact or (stems and any(word.startswith(stem) for stem, _ in self.stems))
+
+    def place(self, word: str) -> bool:
+        """Whether `word` is the dictionary's for a place: its reading - an entry's, else a regex's («НП» in capitals
+        only) - starts with a capital («BRD», «бфд» - «Глуб+ины Чёрной горы», «Непроглядная пучина»); a role's or a
+        phrase's does not («дд» - «дам+агер», «LFM» - «ищем ещё»)."""
+        from .morph import strip_marks
+        value = self.exact.get(norm(word), "").lstrip("!")
+        if not value:
+            said = strip_marks(self.apply(word, mark=True)).lstrip("\x06")
+            value = said if said != word else ""
+        return value[:1].isupper()
+
     def apply_words(self, text: str) -> str:
         """`text` with the dictionary's words, phrases (longest first) and stems replaced. A
         replacement is marked (\\x02...\\x03) to be declined after a preposition - unless it took
         the ending typed in chat (a stem, a phrase ending in "*"): its case is right already. Discord's
-        ":codes:" go first: their words are no entries (":lol:" became ":л+ол:", no code any more)."""
+        ":codes:" go first: their words are no entries (":lol:" became ":л+ол:", no code any more). Text marked
+        already (roles.py's forms) is left as it is: «м+ага» is no «ага»."""
+        from .morph import MARKED
         from .text import EMOJI_CODE
         text = EMOJI_CODE.sub(" ", text)
+        if "\x02" in text:                       # each stretch between marked ones on its own: no phrase across them
+            parts, last = [], 0
+            for m in MARKED.finditer(text):
+                parts += [self.apply_words(text[last:m.start()]), m.group()]
+                last = m.end()
+            return "".join(parts + [self.apply_words(text[last:])])
         tokens = list(WORD.finditer(text))
         out, last, i = [], 0, 0
         while i < len(tokens):

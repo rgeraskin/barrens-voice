@@ -102,11 +102,13 @@ def speech_text(text: str, dictionary, inflector, declension: bool, restore_yo=l
     declined after its preposition when `declension` is on; then `text.plain` and «ё» (`restore_yo`). An apostrophe
     inside a word is one sign ("'", `text.APOSTROPHE`) after the markup and unmask, before the dictionary; so is a
     stretched word typed normally («спасибооо» - «спасибо», `text.unstretch`), so the dictionary finds it, and a number
-    typed with spaces between its thousands is one («10 000», `text.join_thousands`)."""
+    typed with spaces between its thousands is one («10 000», `text.join_thousands`). Before them all, roles after a
+    search or a need get their forms («лф танк хил» - «ищу танка, хила», `roles.roles`), while «лф3м» is still typed."""
     from .morph import strip_marks
+    from .roles import roles
     from .text import APOSTROPHE, join_thousands, plain, unstretch
     from .unmask import unmask
-    text = APOSTROPHE.sub("'", unmask(MARKUP.sub("", text)))
+    text = APOSTROPHE.sub("'", unmask(roles(MARKUP.sub("", text), getattr(dictionary, "place", None))))
     text = join_thousands(unstretch(text, getattr(dictionary, "knows", None)))
     text = dictionary.apply_words(text)
     text = inflector.apply(text) if declension else strip_marks(text)

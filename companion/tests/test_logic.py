@@ -945,6 +945,49 @@ class Pipeline(unittest.TestCase):
                     "скачки по хп": "скачк+и по здоровью", "скачки по урону": "скачк+и по урону",
                     "скачки по патчу": "ск+ачки по патчу"})
 
+    def test_roles_after_a_search_or_a_need(self):
+        # after «ищу», «лф», «LF»: a person's accusative, commas between roles; after «лф2м»: the genitive plural
+        self.check({"лф танк хил": "ищу т+анка, х+ила", "LF tank heal": "ищу т+анка, х+ила", "ищу танк": "ищу т+анка",
+                    "ищем хил и дд": "ищем х+ила и дам+агера", "лфм хил": "ищем х+ила", "лфм": "ищем людей", "мк лфм": "мк ищем людей",
+                    "лф1м хил": "ищем ещё одного х+ила", "LF1M heal": "ищем ещё одного х+ила",
+                    "лф2м хил": "ищем ещё двоих х+илов", "лф 2м хил": "ищем ещё двоих х+илов",
+                    "LF2M heal": "ищем ещё двоих х+илов", "лф3м дд": "ищем ещё троих дам+агеров",
+                    # after «нид», «need»: the verb agrees with the first role; before a number «нужно» as before
+                    "нид хил": "нужен х+ил", "need heal": "нужен х+ил", "нид сова": "нужна сов+а", "нид рога": "нужна р+ога",
+                    "нид хилы": "нужны х+илы", "нид хил и танк": "нужны х+ил и т+анк", "нид 3 хил": "нужно три х+ила",
+                    "нид прист": "нужен жр+ец",
+                    # a dungeon in capitals right after «LFM», «LFG», «LF2M» gets «в»
+                    "LFM SM tank heal": "ищем ещё в Монастырь Алого ордена т+анка, х+ила",
+                    "LFG BRD": "ищу группу в Глуб+ины Чёрной горы", "LF2M BFD": "ищем ещё двоих в Непроглядную пучину",
+                    "ищем танк в бфд": "ищем т+анка в Непроглядную пучину",
+                    # not a role after it: as before
+                    "ищу группу": "ищу группу", "танк ищет группу": "т+анк ищет группу", "нужно хилить": "нужно хилить",
+                    "ищу кто": "ищу кто", "лф пати": "ищу п+ати", "нужен ли хил?": "нужен ли х+ил?", "ищу приста": "ищу приста"})
+
+    def test_every_role_in_every_place(self):
+        # each typed role, after a search, after «лф2м» and after «need», reaches the voice as roles.FORMS has it: the
+        # dictionary leaves the marked forms alone (in «м+ага» it found «ага», in «шам+ана» «шам», in «дру+ида» «дру»)
+        from bv.roles import FORMS, TYPED
+        for typed, (role, many) in TYPED.items():
+            nominative, accusative, genitive, plural, gender = FORMS[role]
+            verb = "нужны" if many else "нужна" if gender == "f" else "нужен"
+            self.check({f"ищу {typed}": f"ищу {genitive if many else accusative}",
+                        f"лф2м {typed}": f"ищем ещё двоих {genitive}",
+                        f"need {typed}": f"{verb} {plural if many else nominative}"})
+
+    def test_roles_stop_where_the_search_does(self):
+        # a word in capitals is a place only when the dictionary says so; a role «есть» after is there, not sought;
+        # «and», «плюс» between roles; one edit per stretch; «лф2м» from a word's start only
+        self.check({"ИЩЕМ ЕЩЁ ОДНОГО ХИЛА": "ищем ещё одного хила", "LFG HOLY": "ищу группу HOLY",
+                    "LFM PLS": "ищем ещё пожалуйста", "ИЩУ ПАТИ ХИЛ": "ищу п+ати х+ил", "LFM NEED TANK": "ищем ещё нужен т+анк",
+                    "ищем танк, хил есть": "ищем т+анка, х+ил есть", "ищем танк хил уже есть": "ищем т+анка х+ил уже есть",
+                    "нид танк хил": "нужны т+анк, х+ил", "need tank and heal": "нужны т+анк и х+ил",
+                    "лф танк плюс хил": "ищу т+анка, х+ила", "half 2 m": "half два m", "нид пал": "нужен палад+ин",
+                    "лф танк/хил": "ищу т+анка, х+ила", "LF tank or heal": "ищу т+анка или х+ила",
+                    "ищем танк хил имеется": "ищем т+анка х+ил имеется",
+                    # a place only before the first role; a regex's place («НП»), a «=!» entry's («ТМ»)
+                    "ищу танк BRD хил": "ищу т+анка Глуб+ины Чёрной горы х+ил", "ищу в SM танк": "ищу в Монастырь Алого ордена т+анк",
+                    "ЛФГ НП": "ищу группу в Непроглядную пучину", "LFG ТМ": "ищу группу в Таррен Милл"})
 
     def test_numbers_units_fractions_and_ordinals(self):
         # minutes and seconds after a number, in the accusative (how long to wait: «жди 1 мин»); «ч» is hours only after
@@ -1159,7 +1202,7 @@ class Pipeline(unittest.TestCase):
                     "идем в топи": "идём в Т+опи", "кто в Топи?": "кто в Т+опи?", "топи печь": "топи печь",
                     "фарм камней Плети в Чумных землях": "ф+арм камней Пл+ети в Чумных землях",
                     "из Глубин Черной горы": "из Глубин Чёрной горы", "Земли Хаккари": "З+емли Хаккари", "го брд": "го Глуб+ины Чёрной горы",
-                    "LFM BRD": "ищем ещё Глуб+ины Чёрной горы", "из брд": "из Глуб+ин Чёрной горы"})
+                    "LFM BRD": "ищем ещё в Глуб+ины Чёрной горы", "из брд": "из Глуб+ин Чёрной горы"})
 
     def test_moroka(self):
         self.check({"ну и морока": "ну и мор+ока", "Мороки много": "мор+оки много", "с этой морокой": "с этой мор+окой",
