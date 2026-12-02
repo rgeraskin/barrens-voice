@@ -192,12 +192,12 @@ def lab(cases_file: str, out: str, factors: tuple[float, ...] = (1.0, 1.25, 1.5)
         row = {"i": i, "voice": case["voice"], "verdict": case["verdict"], "piece": text, "speech": round(total - ref, 2),
                "latin": round(sum(c.isascii() for c in letters) / max(1, len(letters)), 2), "takes": {}}
         for factor in factors:
-            wav, rate = speaker.onnx.synth(voice, speaker.ref_text[slot.id], text, ref + (total - ref) * factor)
-            quiet = float(f5engine.silence_after(wav, rate))
-            heard = checker.transcribe(wav, rate).strip()
+            wav, sr = speaker.onnx.synth(voice, speaker.ref_text[slot.id], text, ref + (total - ref) * factor)
+            quiet = float(f5engine.silence_after(wav, sr))
+            heard = checker.transcribe(wav, sr).strip()
             row["takes"][str(factor)] = {"quiet": round(quiet, 3), "near_end": bool(quiet < f5engine.CUT_TAIL),
                                          "whole": bool(f5engine.ending_heard(text, heard)), "heard": heard}
-            sf.write(str(folder / f"{i:02d}-x{factor:g}.wav"), wav, rate)
+            sf.write(str(folder / f"{i:02d}-x{factor:g}.wav"), wav, sr)      # sr, not rate: the speed is every line's
         rows.append(row)
         print(f"{i:2d} {case['verdict']:5s} latin {row['latin']:.2f} speech {row['speech']:4.1f} s | " + " | ".join(
             f"x{f}: quiet {t['quiet']:.3f} {'NEAR' if t['near_end'] else 'ok  '} {'whole' if t['whole'] else 'CUT  '}"
