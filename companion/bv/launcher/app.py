@@ -535,7 +535,7 @@ class App:
         try:
             model.install_addon(source, g.root)
         except OSError as e:
-            self.say(f"аддон не установлен: {e}", "WARN")
+            self.say(f"аддон не установлен: {model.copy_problem(e)}", "WARN")
             return False
         done = (f"аддон обновлён до {self.addon_version} в {g.name}" if g.addon not in (None, self.addon_version)
                 else f"аддон {self.addon_version} установлен в {g.name}")

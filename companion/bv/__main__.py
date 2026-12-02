@@ -544,7 +544,7 @@ def setup_addon(config: dict, argv: list[str]) -> int:
         lines = model.setup_games(config)
         # "\n": Windows writes it "\r\n" (text mode); "\r\n" written so was "\r\r\n", an empty line between
         Path(argv[at]).write_text("".join(line + "\n" for line in lines), encoding="utf-8-sig")
-        log(f"установщик: игр найдено {len(lines)}")
+        log(f"установщик: игр найдено {sum(not line.startswith('note') for line in lines)}")   # the note is no game
         return 0
     problem = model.setup_install(config, argv[at])
     log(f"установщик: аддон в {argv[at]} — " + (f"не установлен: {problem}" if problem else "установлен"))

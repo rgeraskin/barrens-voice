@@ -88,11 +88,12 @@ Type: files; Name: "{app}\barrens-voice.install"
 { The page «Аддон в игры», after installing: the games the program just installed finds (bv --find-games, as the
   launcher finds them: launcher.model.setup_games), a box each, all ticked; Next puts the addon into the ticked ones
   (bv --install-addon <game>). Nothing found, or a silent install: no page (the launcher offers the addon too). A
-  line "note" of the list is said under it (GamesNote: retail's «мало тестировался»), not as a box. }
+  line "note" of the list is said under it (GamesNote: retail's «мало тестировался»), not as a box. A game the addon
+  did not go into is named in «Аддон не поставился» by its name alone (GameNames), not its box's words. }
 var
   GamesPage: TInputOptionWizardPage;
   GamesNote: TNewStaticText;
-  GameKeys: TArrayOfString;
+  GameKeys, GameNames: TArrayOfString;
   GamesLooked: Boolean;
 
 procedure InitializeWizard;
@@ -246,10 +247,10 @@ begin
     SuppressibleMsgBox(Trim(Notices), mbInformation, MB_OK, IDOK);
 end;
 
-{ the lines of bv --find-games: key, tab, what the box says }
+{ the lines of bv --find-games: key, tab, name, tab, what the box says }
 procedure FindGames;
 var
-  List, Line, Key: String;
+  List, Line, Key, Name: String;
   Lines: TArrayOfString;
   I, Tab, ResultCode: Integer;
 begin
@@ -266,6 +267,11 @@ begin
       Continue;
     Key := Copy(Line, 1, Tab - 1);
     Delete(Line, 1, Tab);
+    Tab := Pos(#9, Line);
+    if Tab = 0 then
+      Continue;
+    Name := Copy(Line, 1, Tab - 1);
+    Delete(Line, 1, Tab);
     if Key = 'note' then
     begin
       GamesNote.Caption := Line;
@@ -273,6 +279,8 @@ begin
     end;
     SetArrayLength(GameKeys, GetArrayLength(GameKeys) + 1);
     GameKeys[GetArrayLength(GameKeys) - 1] := Key;
+    SetArrayLength(GameNames, GetArrayLength(GameNames) + 1);
+    GameNames[GetArrayLength(GameNames) - 1] := Name;
     GamesPage.Values[GamesPage.Add(Line)] := True;
   end;
 end;
@@ -306,10 +314,10 @@ begin
     if GamesPage.Values[I] then
       if not Exec(AppPython, '-m bv --install-addon ' + GameKeys[I], AppCompanion, SW_HIDE, ewWaitUntilTerminated,
                   ResultCode) or (ResultCode <> 0) then
-        Failed := Failed + #13#10 + GamesPage.CheckListBox.ItemCaption[I];
+        Failed := Failed + #13#10 + GameNames[I];
   if Failed <> '' then
     MsgBox('Аддон не поставился:' + Failed + #13#10#13#10 +
-           'Поставь его из лаунчера: «установить аддон». Почему не вышло — в журнале программы (data\logs).',
+           'Можно поставить его через лаунчер: кнопка «установить аддон» справа от игры.',
            mbError, MB_OK);
 end;
 

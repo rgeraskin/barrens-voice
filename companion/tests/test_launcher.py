@@ -91,17 +91,18 @@ class Games(unittest.TestCase):
             forever = make_game(Path(d) / "WoW" / "_forever_", "0.4.0")
             retail = make_game(Path(d) / "WoW" / "_retail_")
             lines = setup_games({"game_dirs": {"forever": str(forever), "retail": str(retail)}}, "0.6.0")
-            self.assertEqual(lines, [f"forever\tWoW Forever — {forever} (установлен 0.4.0, обновится до 0.6.0)",
-                                     f"retail\tWoW Retail — {retail} (аддон не установлен)",
-                                     "note\tАддон в WoW Retail мало тестировался."])
+            self.assertEqual(lines, [f"forever\tWoW Forever\tWoW Forever — {forever} (установлен 0.4.0, обновится до 0.6.0)",
+                                     f"retail\tWoW Retail\tWoW Retail — {retail} (аддон не установлен)",
+                                     "note\t\tАддон в WoW Retail мало тестировался."])
             make_game(Path(d) / "Same" / "_forever_", "0.6.0")
             lines = setup_games({"game_dirs": {"forever": str(Path(d) / "Same" / "_forever_")}}, "0.6.0")
-            self.assertEqual(lines, [f"forever\tWoW Forever — {Path(d) / 'Same' / '_forever_'} (установлен 0.6.0)"])
+            self.assertEqual(lines, [f"forever\tWoW Forever\tWoW Forever — {Path(d) / 'Same' / '_forever_'} (установлен 0.6.0)"])
             make_game(Path(d) / "New" / "_forever_", "0.7.0b1")                 # a newer one, from the addon sites
             lines = setup_games({"game_dirs": {"forever": str(Path(d) / "New" / "_forever_")}}, "0.6.0")
             self.assertTrue(lines[0].endswith("(установлен 0.7.0b1, заменится на 0.6.0)"), lines)
 
     def test_the_installer_puts_the_addon_into_a_ticked_game(self):
+        import shutil
         from unittest import mock
         from bv import __main__ as main
         from bv.launcher import model
@@ -111,10 +112,14 @@ class Games(unittest.TestCase):
             listed = Path(d) / "games.txt"
             said = []
             with mock.patch.object(main, "log", said.append):
+                retail = make_game(Path(d) / "_retail_")                            # retail: a note under the list,
+                self.assertEqual(main.setup_addon({"game_dirs": {"forever": str(forever), "retail": str(retail)}},
+                                                  ["bv", "--find-games", str(listed)]), 0)
+                self.assertIn("установщик: игр найдено 2", said)                    # not a third game
                 self.assertEqual(main.setup_addon(config, ["bv", "--find-games", str(listed)]), 0)
                 text = listed.read_bytes()
                 self.assertTrue(text.startswith(b"\xef\xbb\xbf"))                   # the BOM: Inno reads UTF-8 so
-                self.assertTrue(text.decode("utf-8-sig").startswith("forever\tWoW Forever"), text)
+                self.assertTrue(text.decode("utf-8-sig").startswith("forever\tWoW Forever\tWoW Forever — "), text)
                 self.assertNotIn(b"\r\r", text)                                     # no empty lines
                 self.assertEqual(main.setup_addon(config, ["bv", "--install-addon", "forever"]), 0)
                 self.assertEqual(model.toc_version(forever / "Interface" / "AddOns" / model.ADDON), model.addon_version())
@@ -122,10 +127,51 @@ class Games(unittest.TestCase):
                 self.assertIn("установщик: аддон в retail — не установлен: игра retail не найдена", said)
                 with mock.patch.object(model, "install_addon", side_effect=PermissionError("занято")):
                     self.assertEqual(main.setup_addon(config, ["bv", "--install-addon", "forever"]), 1)
+                busy = shutil.Error([("a/BarrensVoice.toc", "b/BarrensVoice.toc", "[WinError 32] занят другим процессом")])
+                with mock.patch.object(model, "install_addon", side_effect=busy):                 # copy_problem's words
+                    self.assertEqual(main.setup_addon(config, ["bv", "--install-addon", "forever"]), 1)
+                self.assertIn("установщик: аддон в forever — не установлен: файл занят: BarrensVoice.toc", said)
                 self.assertEqual(main.setup_addon(config, ["bv", "--find-games"]), 1)
         iss = (Path(__file__).resolve().parents[2] / "installer" / "BarrensVoice.iss").read_text(encoding="utf-8")
         self.assertIn("-m bv --find-games", iss)                                    # what the page runs
         self.assertIn("-m bv --install-addon", iss)
+        # «Аддон не поставился»: the game's name and the launcher's link, no folder the player would have to find
+        self.assertIn("Failed := Failed + #13#10 + GameNames[I];", iss)
+        self.assertIn("через лаунчер: кнопка «установить аддон» справа от игры.", iss)
+        self.assertNotIn("data\\logs", iss)
+
+    def test_why_the_addon_did_not_go_in_in_one_line(self):
+        # shutil.Error's raw list of tuples in the log was hard to read: the first file and how many more
+        import shutil
+        from bv.launcher.model import copy_problem
+        busy = "[WinError 32] Процесс не может получить доступ к файлу, так как этот файл занят другим процессом"
+        one = shutil.Error([(r"C:\BV\addon\BarrensVoice.toc", r"E:\WoW\_forever_\Interface\AddOns\BarrensVoice\BarrensVoice.toc",
+                             busy)])
+        self.assertEqual(copy_problem(one), "файл занят: BarrensVoice.toc")
+        two = shutil.Error([("a/Core.lua", "b/Core.lua", "[Errno 13] Permission denied"), ("a/UI.lua", "b/UI.lua", busy)])
+        self.assertEqual(copy_problem(two), "Core.lua: [Errno 13] Permission denied (и ещё файлов: 1)")
+        self.assertEqual(copy_problem(PermissionError("занято")), "занято")
+        gone = PermissionError(13, "Процесс не может получить доступ к файлу", r"E:\WoW\_forever_\Interface\AddOns\BarrensVoice\Old.lua")
+        gone.winerror = 32                                    # Windows' sharing violation: an old file the game holds
+        self.assertEqual(copy_problem(gone), "файл занят: Old.lua")
+        denied = PermissionError(13, "Отказано в доступе", r"E:\WoW\_forever_\Interface\AddOns\BarrensVoice\Old.lua")
+        denied.winerror = 5                                   # not a busy file: said as it is
+        self.assertEqual(copy_problem(denied), str(denied))
+
+    def test_the_launchers_install_says_why_in_one_line(self):
+        # «установить аддон» in the launcher: a busy file in copy_problem's words, not shutil.Error's list
+        import shutil
+        import types
+        from unittest import mock
+        from bv.launcher import app, model
+        said = []
+        launcher = app.App.__new__(app.App)
+        launcher.say = lambda message, level="INFO": said.append(message)
+        busy = shutil.Error([("a/BarrensVoice.toc", "b/BarrensVoice.toc", "[WinError 32] занят другим процессом")])
+        with mock.patch.object(model, "addon_source", return_value=Path("addon")), \
+                mock.patch.object(model, "install_addon", side_effect=busy):
+            self.assertFalse(launcher.install_addon(types.SimpleNamespace(name="WoW Forever", root=Path("game"))))
+        self.assertEqual(said, ["аддон не установлен: файл занят: BarrensVoice.toc"])
 
     def test_install_addon(self):
         from bv.launcher.model import ADDON, install_addon, toc_version

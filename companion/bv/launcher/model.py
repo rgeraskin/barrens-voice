@@ -9,7 +9,7 @@ import re
 import shutil
 import sys
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 from ..dictionary import GAMES, wow_roots
 
@@ -176,9 +176,9 @@ def game_folder(text: str, game: str) -> str:
 
 
 def setup_games(config: dict, version: str | None = None) -> list[str]:
-    """The installer's page «Аддон в игры» (installer/BarrensVoice.iss, `bv --find-games`): a line per game found, its
-    key, a tab and what its box says (the folder and the addon there; every box starts ticked); with retail among them,
-    a last line "note", a tab and the words under the list."""
+    """The installer's page «Аддон в игры» (installer/BarrensVoice.iss, `bv --find-games`): a line per game found - its
+    key, its name (for «Аддон не поставился»), what its box says (the folder and the addon there; every box starts
+    ticked), a tab between them; with retail among them, a last line "note", no name and the words under the list."""
     version = version or addon_version()
     games = find_games(config)
     lines = []
@@ -191,10 +191,26 @@ def setup_games(config: dict, version: str | None = None) -> list[str]:
             state = f"установлен {g.addon}, обновится до {version}"
         else:
             state = f"установлен {g.addon}, заменится на {version}"
-        lines.append(f"{g.key}\t{g.name} — {g.root} ({state})")
+        lines.append(f"{g.key}\t{g.name}\t{g.name} — {g.root} ({state})")
     if any(g.key == "retail" for g in games):
-        lines.append("note\tАддон в WoW Retail мало тестировался.")
+        lines.append("note\t\tАддон в WoW Retail мало тестировался.")
     return lines
+
+
+def copy_problem(e: OSError) -> str:
+    """Why the addon did not go in, in one line: shutil.Error's list of (source, target, why) (copytree) as its first
+    file - «файл занят: BarrensVoice.toc» (Windows' error 32, the game or an editor holding it) or its name and why - and
+    how many more; a file busy on its own (removing what the old addon had: unlink) «файл занят: …» too; any other
+    error as it says itself."""
+    problems = e.args[0] if isinstance(e, shutil.Error) and e.args and isinstance(e.args[0], list) else None
+    if not problems:
+        if getattr(e, "winerror", None) == 32 and e.filename:
+            return f"файл занят: {PureWindowsPath(e.filename).name}"
+        return str(e)
+    _, target, why = problems[0]
+    name = PureWindowsPath(target).name             # either slash
+    first = f"файл занят: {name}" if "WinError 32" in str(why) else f"{name}: {why}"
+    return first + (f" (и ещё файлов: {len(problems) - 1})" if len(problems) > 1 else "")
 
 
 def setup_install(config: dict, key: str) -> str | None:
@@ -208,7 +224,7 @@ def setup_install(config: dict, key: str) -> str | None:
     try:
         install_addon(source, game.root)
     except OSError as e:
-        return str(e)
+        return copy_problem(e)
     return None
 
 
