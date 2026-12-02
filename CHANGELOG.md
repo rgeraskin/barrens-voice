@@ -102,6 +102,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
   A Roman number II to IV or VI to VIII after a Russian word - a rank in an enchant's or an item's name («ловкость IV») - as a word («чет+ыре»): F5 read the Latin letters. In capitals only; «I» stays (it is the English «I» too), and «V» (a key: «жми V»).
 
+- The addon is marked for retail 12.1.7
+
+  `## Interface: 16001, 120107` (was 120105, 12.1.5): retail lists it as up to date again.
+
 - A question is said as F5 says it: the question intonation is off
 
   By ear (four race voices, three takes each): the rise at a yes/no question's end made orcs and taurens rasp or crack and was no better on the clean voices, and a wrong stress at the end of a question («коп+и» for «к+опи») is in F5's own take, which the rise cannot mend; the peak on a question word («Кто идёт?») was barely heard, a little on women's voices only, and now and then rasped on the orc. `question_shaping` in config.json (`false`) turns both back on. A yes/no question now sounds more like a statement: F5 itself lifts its end in about one in twenty. The fixes below to how a question rises or falls (a question word after the speaker's name, «Почём стак?», a preposition before the question word) are heard with it on.
